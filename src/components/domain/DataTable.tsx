@@ -36,6 +36,7 @@ export function DataTable<T>({
   exportName,
   rowId,
   total,
+  manualFiltering = false,
 }: {
   /** Stable key used to remember column visibility and density. */
   id: string
@@ -50,6 +51,8 @@ export function DataTable<T>({
   rowId?: (row: T) => string
   /** Server-side result count. The rows passed in are already one page. */
   total?: number
+  /** When true, the search box only updates `q` for the parent to query the server. */
+  manualFiltering?: boolean
 }) {
   const [params, setParams] = useSearchParams()
   const [visibility, setVisibility] = useLocalStorage<VisibilityState>(`xyzz.table.${id}.columns`, {})
@@ -96,6 +99,7 @@ export function DataTable<T>({
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     manualPagination: total !== undefined,
+    manualFiltering,
     pageCount: total === undefined ? undefined : Math.max(1, Math.ceil(total / pageSize)),
   })
 

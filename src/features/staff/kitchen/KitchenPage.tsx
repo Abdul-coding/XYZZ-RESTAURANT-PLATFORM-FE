@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatMoney } from '../../../api/money'
-import { kitchenOrders, listBranches, markItemReady, startKitchenOrder } from '../../../api/restaurant'
+import { kitchenOrders, markItemReady, myBranches, startKitchenOrder } from '../../../api/restaurant'
 import { openEventStream } from '../../../api/sse'
 import type { Branch, Order } from '../../../api/types'
 import { messageOf, Notice } from '../../../components/Notice'
@@ -15,13 +15,17 @@ export function KitchenPage() {
   const [live, setLive] = useState('')
   const token = staff?.accessToken ?? ''
   const canCook = staff?.user.role === 'CHEF'
+  // Only Admin chooses a branch; chefs, managers and waiters are fixed to their one branch.
+  const canChooseBranch = staff?.user.role === 'ADMIN'
 
   useEffect(() => {
-    void listBranches().then((rows) => {
+    if (!token) return
+    // Only the branches this staff member is assigned to (all branches for admins).
+    void myBranches(token).then((rows) => {
       setBranches(rows)
       setBranchId((current) => current || rows[0]?.id || '')
     }).catch((caught: unknown) => setError(messageOf(caught)))
-  }, [])
+  }, [token])
 
   useEffect(() => {
     if (!token || !branchId) return
@@ -55,12 +59,17 @@ export function KitchenPage() {
       <h1>Kitchen</h1>
       <p>{live ? `Live: ${live}` : 'Waiting for tickets'}</p>
       <Notice error={error} />
-      <label>
-        Branch
-        <select value={branchId} onChange={(event) => setBranchId(event.target.value)}>
-          {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
-        </select>
-      </label>
+      {!canChooseBranch ? (
+        // Fixed to the user's one branch: show it, do not offer a switch.
+        <p>Branch: <strong>{branches.find((branch) => branch.id === branchId)?.name ?? '—'}</strong></p>
+      ) : (
+        <label>
+          Branch
+          <select value={branchId} onChange={(event) => setBranchId(event.target.value)}>
+            {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+          </select>
+        </label>
+      )}
       {orders.length === 0 && <p>No paid tickets.</p>}
       {orders.map((order) => (
         <article key={order.id} className="card">
@@ -74,7 +83,7 @@ export function KitchenPage() {
             {order.items.map((item) => (
               <li key={item.id} className="row">
                 <span>{item.quantity} × {item.itemName} · {item.status}</span>
-                {canCook && item.status !== 'READY' && item.status !== 'DELIVERED' && (
+                {canCook && item.status === 'PREPARING' && (
                   <button type="button" onClick={() => void run(() => markItemReady(token, item.id))}>Ready</button>
                 )}
               </li>

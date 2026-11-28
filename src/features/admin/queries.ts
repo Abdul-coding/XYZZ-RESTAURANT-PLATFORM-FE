@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  adminCancelOrder, createBranch, createCategory, createMenuItem, createStaffUser, createTable, getBranch, getHealth, issueTemporaryPassword, listAdminOrders, listBranchWaiters, myBranches, setStaffActive, setWaiterStatus,
+  adminCancelOrder, createBranch, createCategory, createMenuItem, createStaffUser, createTable, getBranch, getHealth, issueTemporaryPassword, listAdminCustomers, listAdminOrders, listBranchWaiters, myBranches, setCustomerBlocked, setStaffActive, setWaiterStatus, softDeleteCustomer,
   getAdminMenu, getMenuItem, getTable, kitchenOrders, listBranches, listStaff, listTables, setMenuItemAvailability, tableQrPng, updateMenuItem,
 } from '@/api/restaurant'
 import { useAccessToken } from '@/lib/auth/auth'
@@ -114,6 +114,45 @@ export function useAdminOrders(query: {
     }),
     enabled: Boolean(token) && query.enabled !== false,
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useAdminCustomers(query: {
+  branchId: string | null
+  search?: string
+  page: number
+  size: number
+  enabled?: boolean
+}) {
+  const token = useAccessToken()
+  return useQuery({
+    queryKey: ['admin-customers', query] as const,
+    queryFn: () => listAdminCustomers(token, {
+      branchId: query.branchId ?? undefined,
+      search: query.search,
+      page: query.page,
+      size: query.size,
+    }),
+    enabled: Boolean(token) && query.enabled !== false,
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useSetCustomerBlocked() {
+  const token = useAccessToken()
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, blocked }: { id: string; blocked: boolean }) => setCustomerBlocked(token, id, blocked),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['admin-customers'] }),
+  })
+}
+
+export function useSoftDeleteCustomer() {
+  const token = useAccessToken()
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => softDeleteCustomer(token, id),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['admin-customers'] }),
   })
 }
 

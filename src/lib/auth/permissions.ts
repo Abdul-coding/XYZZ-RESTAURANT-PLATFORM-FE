@@ -14,6 +14,8 @@ export type Capability =
   | 'payments'
   | 'refunds'
   | 'customers'
+  | 'customers.block'
+  | 'customers.delete'
   | 'complaints'
   | 'ratings'
   | 'tips'
@@ -41,6 +43,8 @@ const matrix: Record<Capability, Partial<Record<StaffRole, Scope>>> = {
   payments: { ADMIN: 'full', MANAGER: 'branch' },
   refunds: { ADMIN: 'full', MANAGER: 'branch' },
   customers: { ADMIN: 'full', MANAGER: 'branch' },
+  'customers.block': { ADMIN: 'full', MANAGER: 'branch' },
+  'customers.delete': { ADMIN: 'full' },
   complaints: { ADMIN: 'full', MANAGER: 'branch' },
   ratings: { ADMIN: 'full', MANAGER: 'branch' },
   tips: { ADMIN: 'full', MANAGER: 'branch' },

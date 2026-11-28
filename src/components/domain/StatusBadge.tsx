@@ -14,7 +14,7 @@ export type StatusKind =
 
 const tones: Record<StatusKind, Record<string, BadgeTone>> = {
   order: { ORDER_PLACED: 'info', PREPARING: 'warning', COMPLETED: 'success', CANCELLED: 'neutral' },
-  orderItem: { PREPARING: 'warning', READY: 'info', DELIVERED: 'success', CANCELLED: 'neutral' },
+  orderItem: { ORDER_PLACED: 'info', PREPARING: 'warning', READY: 'info', DELIVERED: 'success', CANCELLED: 'neutral' },
   paymentIntent: { PAYMENT_PENDING: 'warning', PAYMENT_SUCCESS: 'success', FAILED: 'danger', CANCELLED: 'neutral' },
   payment: { PENDING: 'warning', SUCCESS: 'success', FAILED: 'danger', REFUNDED: 'neutral' },
   refund: { PENDING: 'warning', PROCESSED: 'success', FAILED: 'danger' },

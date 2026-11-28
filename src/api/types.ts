@@ -63,6 +63,27 @@ export type AdminOrderPage = {
   total: number
 }
 
+export type AdminCustomer = {
+  id: string
+  name: string | null
+  phone: string | null
+  email: string | null
+  isBlocked: boolean
+  createdAt: string
+  visits: number
+  orders: number
+  lifetimeSpend: Money
+  lastVisit: string | null
+  complaints: number
+}
+
+export type AdminCustomerPage = {
+  items: AdminCustomer[]
+  page: number
+  size: number
+  total: number
+}
+
 export type StaffMember = {
   id: string
   firstName: string

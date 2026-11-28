@@ -1,7 +1,7 @@
 import { api, apiBlob } from './client'
 import type {
   Branch, CartItemInput, CartQuote, CustomerRecord, DiningSession, Health, LoginResult,
-  AdminOrderPage, MenuCategory, MenuItem, Order, OrderItem, PaymentIntent, RestaurantTable, ScanResult, StaffMember, WaiterBoardEntry, WaiterStatus,
+  AdminCustomerPage, AdminOrderPage, MenuCategory, MenuItem, Order, OrderItem, PaymentIntent, RestaurantTable, ScanResult, StaffMember, WaiterBoardEntry, WaiterStatus,
 } from './types'
 
 export const getHealth = () => api<Health>('/health')
@@ -29,6 +29,38 @@ export const listAdminOrders = (
   const search = params.toString()
   return api<AdminOrderPage>(`/admin/orders${search ? `?${search}` : ''}`, { accessToken })
 }
+
+export const listAdminCustomers = (
+  accessToken: string,
+  query: { branchId?: string; search?: string; page?: number; size?: number },
+) => {
+  const params = new URLSearchParams()
+  if (query.branchId) params.set('branchId', query.branchId)
+  if (query.search) params.set('search', query.search)
+  if (query.page) params.set('page', String(query.page))
+  if (query.size) params.set('size', String(query.size))
+  const search = params.toString()
+  return api<AdminCustomerPage>(`/admin/customers${search ? `?${search}` : ''}`, { accessToken })
+}
+
+export const setCustomerBlocked = (
+  accessToken: string,
+  id: string,
+  blocked: boolean,
+) => api<{
+  id: string
+  name: string | null
+  phone: string | null
+  email: string | null
+  isBlocked: boolean
+  blockedAt: string | null
+  createdAt: string
+}>(`/admin/customers/${id}/block`, { method: 'PATCH', accessToken, body: { blocked } })
+
+export const softDeleteCustomer = (
+  accessToken: string,
+  id: string,
+) => api<{ id: string; deletedAt: string }>(`/admin/customers/${id}`, { method: 'DELETE', accessToken })
 
 export const getBranch = (id: string) => api<Branch>(`/branches/${id}`)
 

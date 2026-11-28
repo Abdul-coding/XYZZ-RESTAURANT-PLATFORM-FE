@@ -7,7 +7,8 @@ export function BranchSwitcher() {
   const { branches, branch, isAll, canSelectAll, setBranch, loading } = useBranchScope()
   const label = isAll ? 'All branches' : branch?.name ?? (loading ? 'Loading…' : 'No branch')
 
-  if (!canSelectAll && branches.length <= 1) {
+  // Only Admin picks a branch; everyone else is fixed to their one assigned branch (master design §6.9).
+  if (!canSelectAll) {
     return (
       <div className="inline-flex h-8 max-w-56 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-[13px] font-medium shadow-sm" aria-label={`Branch: ${label}`}>
         <Building2 className="size-4 shrink-0" />

@@ -69,10 +69,14 @@ export const pendingPages = {
   },
   customers: {
     title: 'Customers',
-    description: 'Everyone who has identified at checkout, with visits, spend, and complaints. Contact details are masked by default.',
+    description: 'Everyone who has identified at checkout, with visits, spend, and complaints.',
     crumbs: [{ label: 'Customers & feedback' }, { label: 'Customers' }],
-    routes: [{ method: 'GET', path: '/admin/customers?search&page&size' }],
-    columns: ['Name', 'Phone', 'Email', 'Visits', 'Orders', 'Lifetime spend', 'Last visit', 'Complaints'],
+    routes: [
+      { method: 'GET', path: '/admin/customers?search&page&size' },
+      { method: 'PATCH', path: '/admin/customers/:id/block' },
+      { method: 'DELETE', path: '/admin/customers/:id' },
+    ],
+    columns: ['Name', 'Phone', 'Email', 'Status', 'Visits', 'Orders', 'Lifetime spend', 'Last visit', 'Complaints'],
   },
   complaints: {
     title: 'Complaints',

@@ -29,6 +29,7 @@ const BranchDetailPage = page(() => import('@/features/admin/pages/setup/BranchD
 const TablesPage = page(() => import('@/features/admin/pages/setup/TablesPage'), 'TablesPage')
 const StaffPage = page(() => import('@/features/admin/pages/staff/StaffPage'), 'StaffPage')
 const OrdersPage = page(() => import('@/features/admin/pages/orders/OrdersPage'), 'OrdersPage')
+const CustomersPage = page(() => import('@/features/admin/pages/customers/CustomersPage'), 'CustomersPage')
 const WaiterStatusPage = page(() => import('@/features/admin/pages/staff/WaiterStatusPage'), 'WaiterStatusPage')
 const ReportsPage = page(() => import('@/features/admin/pages/insights/ReportsPage'), 'ReportsPage')
 const SettingsPage = page(() => import('@/features/admin/pages/system/SettingsPage'), 'SettingsPage')
@@ -87,7 +88,7 @@ export const router = createBrowserRouter([
           { path: '/payments', element: gate('payments', <PendingPage page="payments" />) },
           { path: '/refunds', element: gate('refunds', <PendingPage page="refunds" />) },
 
-          { path: '/customers', element: gate('customers', <PendingPage page="customers" />) },
+          { path: '/customers', element: gate('customers', <CustomersPage />) },
           { path: '/customers/:customerId', element: gate('customers', <PendingDetailPage page="customer" />) },
           { path: '/complaints', element: gate('complaints', <PendingPage page="complaints" />) },
           { path: '/complaints/:complaintId', element: gate('complaints', <PendingDetailPage page="complaint" />) },
