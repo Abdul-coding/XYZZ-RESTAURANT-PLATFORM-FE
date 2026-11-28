@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ReceiptText } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import type { AdminOrder } from '@/api/types'
@@ -5,36 +6,66 @@ import { formatMoney } from '@/api/money'
 import { Select } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/controls'
 import { DataTable, type DataTableColumn } from '@/components/domain/DataTable'
+import {
+  DateRangeCalendar,
+  formatDayRangeLabel,
+} from '@/components/domain/DateRangeCalendar'
 import { PageHeader } from '@/components/domain/PageHeader'
 import { EmptyState, ErrorState } from '@/components/domain/States'
 import { StatusBadge, humanize } from '@/components/domain/StatusBadge'
 import { formatDateTime } from '@/lib/format'
 import { useBranchScope } from '@/lib/branch'
+import { cn } from '@/lib/utils'
 import { useAdminOrders } from '../../queries'
 
-const views = ['today', 'cancelled', 'refunded', 'complaint'] as const
-type View = (typeof views)[number]
+const presets = ['month', 'today', '7d', 'custom'] as const
+type Preset = (typeof presets)[number]
+
+const filters = ['cancelled', 'refunded', 'complaint'] as const
+type Filter = (typeof filters)[number]
 
 const statuses = ['ORDER_PLACED', 'PREPARING', 'COMPLETED', 'CANCELLED'] as const
 
 function startOfDay(date: Date) {
   const next = new Date(date)
   next.setHours(0, 0, 0, 0)
-  return next.toISOString()
+  return next
 }
 
 function endOfDay(date: Date) {
   const next = new Date(date)
   next.setHours(23, 59, 59, 999)
-  return next.toISOString()
+  return next
 }
 
-function startOfWeek(date: Date) {
-  const next = new Date(date)
-  const day = next.getDay()
-  next.setDate(next.getDate() - (day === 0 ? 6 : day - 1))
-  next.setHours(0, 0, 0, 0)
-  return next.toISOString()
+function parseDay(value: string | null) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  return Number.isNaN(date.getTime()) ? undefined : startOfDay(date)
+}
+
+function presetBounds(preset: Exclude<Preset, 'custom'>, now = new Date()) {
+  const to = endOfDay(now)
+  if (preset === 'today') {
+    return { from: startOfDay(now).toISOString(), to: to.toISOString() }
+  }
+  if (preset === '7d') {
+    const from = startOfDay(now)
+    from.setDate(from.getDate() - 6)
+    return { from: from.toISOString(), to: to.toISOString() }
+  }
+  const from = startOfDay(new Date(now.getFullYear(), now.getMonth(), 1))
+  return { from: from.toISOString(), to: to.toISOString() }
+}
+
+function customBounds(fromKey: string, toKey: string) {
+  const from = parseDay(fromKey)
+  const to = parseDay(toKey)
+  if (!from || !to) return null
+  const start = from <= to ? from : to
+  const end = from <= to ? to : from
+  return { from: startOfDay(start).toISOString(), to: endOfDay(end).toISOString() }
 }
 
 const columns: DataTableColumn<AdminOrder>[] = [
@@ -50,38 +81,71 @@ const columns: DataTableColumn<AdminOrder>[] = [
   { accessorKey: 'refundStatus', header: 'Refund', cell: ({ row }) => row.original.refundStatus === 'NONE' ? <span className="text-muted-foreground">—</span> : <StatusBadge kind="refund" value={row.original.refundStatus} /> },
 ]
 
+const tabTriggerClass = '-mb-px border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[active=true]:border-primary data-[active=true]:text-foreground'
+
 export function OrdersPage() {
   const { branchId, isAll } = useBranchScope()
   const [params, setParams] = useSearchParams()
-  const view = views.includes(params.get('view') as View) ? params.get('view') as View : 'today'
+  const [calendarOpen, setCalendarOpen] = useState(false)
+
+  const requested = params.get('range') as Preset
+  const fromKey = params.get('from') ?? ''
+  const toKey = params.get('to') ?? ''
+  const customValid = Boolean(customBounds(fromKey, toKey))
+  const range: Preset = presets.includes(requested)
+    ? requested === 'custom' && !customValid ? 'month' : requested
+    : 'month'
+
+  const filter = filters.includes(params.get('filter') as Filter) ? params.get('filter') as Filter : ''
   const status = statuses.includes(params.get('status') as (typeof statuses)[number]) ? params.get('status')! : ''
   const page = Math.max(1, Number(params.get('page') ?? 1) || 1)
   const size = [25, 50, 100].includes(Number(params.get('size'))) ? Number(params.get('size')) : 25
-  const now = new Date()
-  const range = view === 'refunded'
-    ? { from: startOfWeek(now), to: endOfDay(now) }
-    : view === 'complaint'
-      ? {}
-      : { from: startOfDay(now), to: endOfDay(now) }
+
+  const bounds = range === 'custom'
+    ? customBounds(fromKey, toKey)!
+    : presetBounds(range)
 
   const orders = useAdminOrders({
     branchId,
-    ...range,
-    status: view === 'cancelled' ? 'CANCELLED' : status || undefined,
+    ...bounds,
+    status: filter === 'cancelled' ? 'CANCELLED' : status || undefined,
     page,
     size,
-    refunded: view === 'refunded',
-    hasComplaint: view === 'complaint',
+    refunded: filter === 'refunded',
+    hasComplaint: filter === 'complaint',
     enabled: Boolean(branchId) || isAll,
   })
 
-  const setView = (next: string) => {
+  const setPreset = (next: string) => {
     setParams((current) => {
       const paramsNext = new URLSearchParams(current)
-      if (next === 'today') paramsNext.delete('view')
-      else paramsNext.set('view', next)
+      if (next === 'month') paramsNext.delete('range')
+      else paramsNext.set('range', next)
+      paramsNext.delete('from')
+      paramsNext.delete('to')
       paramsNext.delete('page')
+      return paramsNext
+    })
+  }
+
+  const applyCustom = (nextFrom: string, nextTo: string) => {
+    setParams((current) => {
+      const paramsNext = new URLSearchParams(current)
+      paramsNext.set('range', 'custom')
+      paramsNext.set('from', nextFrom)
+      paramsNext.set('to', nextTo)
+      paramsNext.delete('page')
+      return paramsNext
+    })
+  }
+
+  const setFilter = (next: Filter | '') => {
+    setParams((current) => {
+      const paramsNext = new URLSearchParams(current)
+      if (!next || params.get('filter') === next) paramsNext.delete('filter')
+      else paramsNext.set('filter', next)
       if (next === 'cancelled') paramsNext.delete('status')
+      paramsNext.delete('page')
       return paramsNext
     })
   }
@@ -96,21 +160,70 @@ export function OrdersPage() {
     })
   }
 
+  const customLabel = range === 'custom' && customValid
+    ? formatDayRangeLabel(fromKey, toKey)
+    : 'Custom'
+
   return (
     <>
       <PageHeader
         title="Orders"
         crumbs={[{ label: 'Orders & payments' }, { label: 'Orders' }]}
-        description="Every order across the branch, with filters and CSV export."
+        description="Every order for the selected branch, with date presets and filters."
       />
-      <Tabs value={view} onValueChange={setView} className="mb-4">
-        <TabsList>
-          <TabsTrigger value="today">Today</TabsTrigger>
-          <TabsTrigger value="cancelled">Cancelled today</TabsTrigger>
-          <TabsTrigger value="refunded">Refunded this week</TabsTrigger>
-          <TabsTrigger value="complaint">Has open complaint</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <div className="mb-3 flex items-end gap-1 border-b">
+        <Tabs
+          value={range === 'custom' ? 'none' : range}
+          onValueChange={setPreset}
+          className="min-w-0"
+        >
+          <TabsList className="border-b-0">
+            <TabsTrigger value="today">Today</TabsTrigger>
+            <TabsTrigger value="7d">Last 7 days</TabsTrigger>
+            <TabsTrigger value="month">This Month</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <DateRangeCalendar
+          open={calendarOpen}
+          onOpenChange={setCalendarOpen}
+          fromKey={fromKey || undefined}
+          toKey={toKey || undefined}
+          onApply={applyCustom}
+          trigger={(
+            <button
+              type="button"
+              data-active={range === 'custom'}
+              className={tabTriggerClass}
+              aria-pressed={range === 'custom'}
+              title="Pick a custom date range"
+            >
+              {customLabel}
+            </button>
+          )}
+        />
+      </div>
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Order filters">
+        {([
+          ['cancelled', 'Cancelled'],
+          ['refunded', 'Refunded'],
+          ['complaint', 'Open complaint'],
+        ] as const).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={filter === value}
+            onClick={() => setFilter(value)}
+            className={cn(
+              'inline-flex h-8 items-center rounded-md border px-3 text-[13px] font-medium transition-colors',
+              filter === value
+                ? 'border-primary bg-primary/10 text-foreground'
+                : 'border-border bg-card text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {orders.isError ? (
         <div className="rounded-lg border bg-card"><ErrorState error={orders.error} onRetry={() => void orders.refetch()} /></div>
       ) : (
@@ -123,7 +236,7 @@ export function OrdersPage() {
           rowId={(order) => order.id}
           searchPlaceholder="Search this page…"
           exportName="orders"
-          toolbar={view === 'cancelled' ? undefined : (
+          toolbar={filter === 'cancelled' ? undefined : (
             <Select value={status} onChange={(event) => setStatus(event.target.value)} className="h-8 w-40" aria-label="Filter by status">
               <option value="">Any status</option>
               {statuses.map((option) => <option key={option} value={option}>{humanize(option)}</option>)}
