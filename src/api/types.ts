@@ -109,6 +109,9 @@ export type DiningCredentials = {
   sessionToken: string
 }
 
+/** `previous` is the last closed visit at this table, kept for "View last bill". */
+export type SavedVisit = DiningCredentials & { previous?: DiningCredentials }
+
 export type Health = {
   status: string
   service: string
@@ -140,7 +143,6 @@ export type RestaurantTable = {
 export type ScanResult = {
   branch: { id: string; name: string }
   table: { id: string; number: number }
-  activeSession: { id: string; status: string; sessionToken: string } | null
 }
 
 export type DiningSession = {
@@ -249,6 +251,46 @@ export type PaymentIntent = {
   totalAmount: Money
   diningSession?: { table?: { tableNumber: number } }
   customer?: { name: string | null; phone: string | null; email: string | null }
+}
+
+export type BillAmounts = {
+  ordersTotal: Money
+  keptAfterCancellation: Money
+  adjustments: Money
+  billTotal: Money
+  paid: Money
+  refunded: Money
+  refundDue: Money
+  amountDue: Money
+}
+
+export type SessionBill = {
+  id: string | null
+  billNumber: string | null
+  session: { id: string; status: string; startedAt: string; endedAt: string | null }
+  branch: { id: string; code: string; name: string }
+  table: { tableNumber: number } | null
+  customer: { id: string; name: string | null; phone: string | null; email: string | null } | null
+  orders: (Order & {
+    rating: number | null
+    tipAmount: Money
+    refundStatus: string
+    refundedAmount: Money
+    payments: { id: string; provider: string; amount: Money; status: string; refundedAmount: Money; paidAt: string | null }[]
+  })[]
+  unpaid: PaymentIntent | null
+  amounts: BillAmounts
+}
+
+export type OpenVisit = {
+  id: string
+  startedAt: string
+  lastActiveAt: string
+  table: { id: string; tableNumber: number }
+  customer: { id: string; name: string | null; phone: string | null; email: string | null } | null
+  bill: { id: string; billNumber: string } | null
+  orders: { id: string; orderNumber: string; status: string; totalAmount: Money }[]
+  amounts: BillAmounts
 }
 
 export type CustomerRecord = {
@@ -515,6 +557,7 @@ export type AdminOrderDetail = {
     table: { id: string; tableNumber: number } | null
     branch: { id: string; code: string; name: string }
   } | null
+  bill: { id: string; billNumber: string } | null
   items: {
     id: string
     itemName: string
@@ -577,6 +620,7 @@ export type AdminCustomerDetail = {
     totalSpend: Money
     branch: { id: string; code: string; name: string }
     table: { tableNumber: number } | null
+    bill: { id: string; billNumber: string } | null
   }[]
   orders: {
     id: string

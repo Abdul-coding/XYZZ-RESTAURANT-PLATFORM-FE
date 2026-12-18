@@ -38,6 +38,7 @@ const ComplaintsPage = page(() => import('@/features/admin/pages/customers/Compl
 const ComplaintDetailPage = page(() => import('@/features/admin/pages/customers/ComplaintDetailPage'), 'ComplaintDetailPage')
 const RatingsPage = page(() => import('@/features/admin/pages/customers/RatingsPage'), 'RatingsPage')
 const TipsPage = page(() => import('@/features/admin/pages/customers/TipsPage'), 'TipsPage')
+const SessionBillPage = page(() => import('@/features/admin/pages/orders/SessionBillPage'), 'SessionBillPage')
 const BillsPage = page(() => import('@/features/admin/pages/live/BillsPage'), 'BillsPage')
 const WaiterStatusPage = page(() => import('@/features/admin/pages/staff/WaiterStatusPage'), 'WaiterStatusPage')
 const StaffDetailPage = page(() => import('@/features/admin/pages/staff/StaffDetailPage'), 'StaffDetailPage')
@@ -96,6 +97,7 @@ export const router = createBrowserRouter([
 
           { path: '/orders', element: gate('orders', <OrdersPage />) },
           { path: '/orders/:orderId', element: gate('orders', <OrderDetailPage />) },
+          { path: '/bills/:billId', element: gate('orders', <SessionBillPage />) },
           { path: '/payments', element: gate('payments', <PaymentsPage />) },
           { path: '/refunds', element: gate('refunds', <RefundsPage />) },
 

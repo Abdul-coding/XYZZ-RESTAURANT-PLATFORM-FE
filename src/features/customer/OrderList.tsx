@@ -2,7 +2,7 @@ import { Clock, RefreshCw, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { formatMoney } from '../../api/money'
 import { cancelOrder, leaveTip, rateOrder, reportProblem, trackOrder } from '../../api/restaurant'
-import type { Order } from '../../api/types'
+import type { Order, SessionBill } from '../../api/types'
 import { messageOf, Notice } from '../../components/Notice'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
@@ -37,7 +37,7 @@ export function OrderList({
   sessionToken,
   onChange,
 }: {
-  orders: Order[]
+  orders: SessionBill['orders']
   sessionToken: string
   onChange: () => void
 }) {
@@ -59,7 +59,7 @@ function OrderCard({
   sessionToken,
   onChange,
 }: {
-  order: Order
+  order: SessionBill['orders'][number]
   sessionToken: string
   onChange: () => void
 }) {
@@ -87,8 +87,10 @@ function OrderCard({
       await action()
       setStatus(done)
       onChange()
+      return true
     } catch (caught) {
       setError(messageOf(caught))
+      return false
     }
   }
 
@@ -156,7 +158,7 @@ function OrderCard({
         </div>
       )}
 
-      {!cancelled && served && <Feedback orderId={order.id} sessionToken={sessionToken} onDone={run} />}
+      {!cancelled && served && <Feedback order={order} sessionToken={sessionToken} onDone={run} />}
     </article>
   )
 }
@@ -165,41 +167,55 @@ const tipOptions = [20, 40, 60]
 const problemCategories = ['Food Quality', 'Wrong item', 'Took too long', 'Service', 'Other']
 
 function Feedback({
-  orderId,
+  order,
   sessionToken,
   onDone,
 }: {
-  orderId: string
+  order: SessionBill['orders'][number]
   sessionToken: string
-  onDone: (action: () => Promise<unknown>, done: string) => Promise<void>
+  onDone: (action: () => Promise<unknown>, done: string) => Promise<boolean>
 }) {
+  const orderId = order.id
   const [rating, setRating] = useState(0)
   const [feedback, setFeedback] = useState('')
   const [tip, setTip] = useState(0)
   const [customTip, setCustomTip] = useState('')
-  const [rated, setRated] = useState(false)
-  const [tipped, setTipped] = useState(false)
+  // What was just sent, shown until the reloaded bill carries it.
+  const [sentRating, setSentRating] = useState(0)
+  const [sentTip, setSentTip] = useState(0)
+  const [sending, setSending] = useState(false)
+  const givenRating = order.rating || sentRating
+  const givenTip = Number(order.tipAmount) || sentTip
   const [reporting, setReporting] = useState(false)
   const [category, setCategory] = useState(problemCategories[0])
   const [description, setDescription] = useState('')
   const tipAmount = tip === -1 ? Number(customTip) || 0 : tip
 
   async function send() {
-    if (rating && !rated) {
-      await onDone(() => rateOrder(sessionToken, { orderId, rating, feedback: feedback || undefined }), 'Thanks for rating')
-      setRated(true)
+    setSending(true)
+    if (rating && !givenRating) {
+      if (await onDone(() => rateOrder(sessionToken, { orderId, rating, feedback: feedback || undefined }), 'Thanks for rating')) setSentRating(rating)
     }
-    if (tipAmount > 0 && !tipped) {
-      await onDone(() => leaveTip(sessionToken, { orderId, amount: tipAmount }), 'Thank you for the tip')
-      setTipped(true)
+    if (tipAmount > 0 && !givenTip) {
+      if (await onDone(() => leaveTip(sessionToken, { orderId, amount: tipAmount }), 'Thank you for the tip')) setSentTip(tipAmount)
     }
+    setSending(false)
   }
 
-  const label = [rating && !rated ? 'rating' : '', tipAmount > 0 && !tipped ? `${formatMoney(tipAmount)} tip` : ''].filter(Boolean).join(' and ')
+  const label = [rating && !givenRating ? 'rating' : '', tipAmount > 0 && !givenTip ? `${formatMoney(tipAmount)} tip` : ''].filter(Boolean).join(' and ')
 
   return (
     <section className="space-y-4 rounded-2xl border bg-card p-4">
-      {!rated && (
+      {givenRating > 0 ? (
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-medium">Your rating</h3>
+          <div className="flex gap-0.5" role="img" aria-label={`You rated this order ${givenRating} out of 5`}>
+            {[1, 2, 3, 4, 5].map((value) => (
+              <Star key={value} className={cn('size-5', value <= givenRating ? 'fill-amber-400 text-amber-400' : 'text-zinc-300')} strokeWidth={1.5} aria-hidden />
+            ))}
+          </div>
+        </div>
+      ) : (
         <div className="space-y-2">
           <h3 className="text-[15px] font-semibold">How was it?</h3>
           <div className="flex gap-1" role="radiogroup" aria-label="Rating">
@@ -223,7 +239,12 @@ function Feedback({
         </div>
       )}
 
-      {!tipped && (
+      {givenTip > 0 ? (
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <h3 className="font-medium">Your tip</h3>
+          <span className="font-medium tabular">{formatMoney(givenTip)}</span>
+        </div>
+      ) : (
         <div className="space-y-2">
           <h3 className="text-sm font-medium">Tip your waiter</h3>
           <div className="grid grid-cols-4 gap-2">
@@ -249,7 +270,7 @@ function Feedback({
       )}
 
       {label && (
-        <Button className="h-12 w-full rounded-xl text-[15px] font-semibold" onClick={() => void send()}>
+        <Button className="h-12 w-full rounded-xl text-[15px] font-semibold" disabled={sending} onClick={() => void send()}>
           Send {label}
         </Button>
       )}

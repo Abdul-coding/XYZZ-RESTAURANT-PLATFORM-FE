@@ -151,12 +151,12 @@ export function BillsPage() {
   return (
     <>
       <PageHeader
-        title="Pending bills"
-        crumbs={[{ label: 'Live operations' }, { label: 'Pending bills' }]}
+        title="Payments to collect"
+        crumbs={[{ label: 'Live operations' }, { label: 'Payments to collect' }]}
         description="Pay-at-table and assisted bills waiting for a waiter to collect. Rows older than 10 minutes are highlighted."
       />
       <section aria-label="Bill metrics" className="mb-4 grid gap-4 sm:grid-cols-3">
-        <KpiCard label="Bills pending" icon={ReceiptText} loading={bills.isLoading} value={bills.data?.total ?? 0} hint="Payment pending" />
+        <KpiCard label="Payments waiting" icon={ReceiptText} loading={bills.isLoading} value={bills.data?.total ?? 0} hint="Payment pending" />
         <KpiCard label="Amount pending" icon={IndianRupee} loading={bills.isLoading} value={formatMoney(amountPending)} hint="This page" />
         <KpiCard
           label="Oldest bill"
@@ -197,7 +197,7 @@ export function BillsPage() {
               {channels.map((option) => <option key={option} value={option}>{humanize(option)}</option>)}
             </Select>
           )}
-          empty={<EmptyState icon={ReceiptText} title="No pending bills" description="Nothing waiting for collection right now." />}
+          empty={<EmptyState icon={ReceiptText} title="No payments to collect" description="Nothing waiting for collection right now." />}
         />
       )}
       <Dialog open={Boolean(reassignId)} onOpenChange={(open) => !open && setReassignId(null)}>

@@ -21,7 +21,7 @@ const tones: Record<StatusKind, Record<string, BadgeTone>> = {
   table: { AVAILABLE: 'success', OCCUPIED: 'info', OUT_OF_SERVICE: 'neutral' },
   waiter: { IDLE: 'success', ENGAGED: 'warning', OFFLINE: 'neutral', AVAILABLE: 'success', BUSY: 'warning' },
   complaint: { OPEN: 'danger', IN_PROGRESS: 'warning', RESOLVED: 'success', CLOSED: 'neutral' },
-  session: { ACTIVE: 'info', CLOSED: 'neutral' },
+  session: { ACTIVE: 'info', COMPLETED: 'neutral', CANCELLED: 'neutral', CLOSED: 'neutral' },
   role: { ADMIN: 'primary', MANAGER: 'info', CHEF: 'neutral', WAITER: 'neutral' },
 }
 

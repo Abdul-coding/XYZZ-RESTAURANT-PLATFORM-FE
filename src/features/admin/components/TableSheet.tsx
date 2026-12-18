@@ -10,6 +10,7 @@ import { StatusBadge } from '@/components/domain/StatusBadge'
 import { useAccessToken } from '@/lib/auth/auth'
 import { formatDateTime } from '@/lib/format'
 import { downloadBlob } from '@/lib/utils'
+import { OpenVisits } from './OpenVisits'
 import { QrImage } from './QrImage'
 
 export function useQrDownload() {
@@ -48,7 +49,7 @@ export function TableSheet({
               </div>
               <DialogDescription>{branchCode ? `${branchCode} · ` : ''}Created {formatDateTime(table.createdAt)}</DialogDescription>
             </SheetHeader>
-            <SheetBody className="grid gap-6">
+            <SheetBody className="grid grid-cols-[minmax(0,1fr)] gap-6">
               <div className="flex gap-4">
                 <QrImage tableId={table.id} tableNumber={table.tableNumber} className="w-36 shrink-0" />
                 <div className="grid min-w-0 content-start gap-2 text-sm">
@@ -67,6 +68,8 @@ export function TableSheet({
                   </div>
                 </div>
               </div>
+
+              <OpenVisits table={table} />
 
               <section>
                 <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Active orders</h3>

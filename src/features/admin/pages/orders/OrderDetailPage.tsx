@@ -55,7 +55,7 @@ export function OrderDetailPage() {
         meta={orderId ? <Mono className="text-muted-foreground">{orderId}</Mono> : undefined}
         actions={data && canRefund ? <RefundAction order={data} onRefund={() => setRefunding(true)} /> : undefined}
       />
-      {data && canRefund && <RefundOrderDialog order={data} open={refunding} onOpenChange={setRefunding} />}
+      {data && canRefund && <RefundOrderDialog key={data.status} order={data} open={refunding} onOpenChange={setRefunding} />}
       {order.isLoading ? (
         <div className="grid gap-4 lg:grid-cols-[1fr_280px]"><Skeleton className="h-72" /><Skeleton className="h-48" /></div>
       ) : order.isError ? (
@@ -75,6 +75,7 @@ export function OrderDetailPage() {
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Customer</span><span>{person(data.customer)}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Waiter</span><span>{person(data.waiter)}</span></div>
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Branch</span><span>{data.diningSession?.branch.name ?? '—'}</span></div>
+                <div className="flex justify-between gap-3"><span className="text-muted-foreground">Bill</span>{data.bill ? <Link className="font-mono text-[13px] hover:underline" to={scoped(`/bills/${data.bill.id}`)}>{data.bill.billNumber}</Link> : <span>—</span>}</div>
                 <div className="flex justify-between gap-3"><span className="text-muted-foreground">Channel</span><span>{data.paymentIntent?.channel ? humanize(data.paymentIntent.channel) : '—'}</span></div>
               </CardContent>
             </Card>

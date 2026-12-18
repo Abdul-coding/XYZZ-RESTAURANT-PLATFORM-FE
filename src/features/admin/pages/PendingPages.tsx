@@ -28,9 +28,9 @@ type PendingConfig = {
 
 export const pendingPages = {
   bills: {
-    title: 'Pending bills',
+    title: 'Payments to collect',
     description: 'Pay-at-table and assisted bills waiting for a waiter to collect. Rows older than 10 minutes are highlighted.',
-    crumbs: [{ label: 'Live operations' }, { label: 'Pending bills' }],
+    crumbs: [{ label: 'Live operations' }, { label: 'Payments to collect' }],
     routes: [
       { method: 'GET', path: '/admin/bills?branchId&status=PAYMENT_PENDING' },
       { method: 'PATCH', path: '/admin/bills/:id/cancel' },
@@ -125,13 +125,13 @@ export const pendingPages = {
   },
   waiters: {
     title: 'Waiter status',
-    description: 'Live board of waiters: idle, engaged, or offline, with active orders and pending bills.',
+    description: 'Live board of waiters: idle, engaged, or offline, with active orders and payments to collect.',
     crumbs: [{ label: 'Staff', to: '/staff' }, { label: 'Waiter status' }],
     routes: [
       { method: 'GET', path: '/admin/branches/:branchId/waiters' },
       { method: 'PATCH', path: '/admin/staff-assignments/:id' },
     ],
-    columns: ['Waiter', 'Status', 'Active orders', 'Pending bills', 'Last assigned', 'Last idle'],
+    columns: ['Waiter', 'Status', 'Active orders', 'Payments to collect', 'Last assigned', 'Last idle'],
     kpis: [{ label: 'Idle', icon: UserRoundCheck }, { label: 'Engaged', icon: Users }, { label: 'Offline', icon: Ban }],
   },
   audit: {

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  adminCancelOrder, refundAdminOrder, type RefundOrderBody, cancelAdminBill, createBranch, createCategory, createMenuItem, createOffer, createStaffUser, createTable, createTaxConfiguration, getAdminComplaint, getAdminCustomer, getAdminOrder, getAdminOverview, getAdminStaffUser, getBranch, getHealth, issueTemporaryPassword, listAdminBills, listAdminComplaints, listAdminCustomers, listAdminOrders, listAdminPayments, listAdminRatings, listAdminRefunds, listAdminTips, listAuditLogs, listBranchWaiters, listOffers, listSalesByItem, listTaxConfigurations, myBranches, reassignAdminBill, setCustomerBlocked, setStaffActive, setWaiterStatus, softDeleteCustomer, updateAdminComplaint, updateAdminCustomer, updateBranch,
+  adminCancelOrder, closeVisit, getAdminSessionBill, listOpenVisits, refundAdminOrder, type RefundOrderBody, cancelAdminBill, createBranch, createCategory, createMenuItem, createOffer, createStaffUser, createTable, createTaxConfiguration, getAdminComplaint, getAdminCustomer, getAdminOrder, getAdminOverview, getAdminStaffUser, getBranch, getHealth, issueTemporaryPassword, listAdminBills, listAdminComplaints, listAdminCustomers, listAdminOrders, listAdminPayments, listAdminRatings, listAdminRefunds, listAdminTips, listAuditLogs, listBranchWaiters, listOffers, listSalesByItem, listTaxConfigurations, myBranches, reassignAdminBill, setCustomerBlocked, setStaffActive, setWaiterStatus, softDeleteCustomer, updateAdminComplaint, updateAdminCustomer, updateBranch,
   deleteMenuItem, getAdminMenu, getMenuItem, getTable, kitchenOrders, listBranches, listStaff, listTables, setMenuItemAvailability, tableQrPng, updateMenuItem,
   getCustomerInsightsReport, getFeedbackReport, getPaymentsReport, getRefundsReport, getSalesSummaryReport,
   getServiceTimesReport, getStaffPerformanceReport, type ReportQuery,
@@ -118,7 +118,7 @@ export function useRefundOrder() {
     mutationFn: ({ id, ...body }: { id: string } & RefundOrderBody) => refundAdminOrder(token, id, body),
     onSuccess: (_data, variables) => {
       void client.invalidateQueries({ queryKey: ['admin-order', variables.id] })
-      for (const key of ['admin-orders', 'admin-refunds', 'admin-payments', 'admin-report', 'admin-overview']) {
+      for (const key of ['admin-orders', 'admin-refunds', 'admin-payments', 'admin-report', 'admin-overview', 'session-bill', 'open-visits']) {
         void client.invalidateQueries({ queryKey: [key] })
       }
     },
@@ -499,6 +499,38 @@ export function useAdminStaffUser(id: string | undefined) {
   return useQuery({
     queryKey: ['admin-staff-user', id] as const,
     queryFn: () => getAdminStaffUser(token, id!),
+    enabled: Boolean(token && id),
+  })
+}
+
+export function useOpenVisits(branchId: string, tableId: string) {
+  const token = useAccessToken()
+  return useQuery({
+    queryKey: ['open-visits', branchId, tableId] as const,
+    queryFn: () => listOpenVisits(token, { branchId, tableId }),
+    enabled: Boolean(token),
+    refetchInterval: 10_000,
+  })
+}
+
+export function useCloseVisit() {
+  const token = useAccessToken()
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => closeVisit(token, id),
+    onSuccess: () => {
+      for (const key of ['open-visits', 'tables', 'kitchen', 'waiters', 'session-bill', 'admin-orders', 'admin-order']) {
+        void client.invalidateQueries({ queryKey: [key] })
+      }
+    },
+  })
+}
+
+export function useSessionBill(id: string | undefined) {
+  const token = useAccessToken()
+  return useQuery({
+    queryKey: ['session-bill', id] as const,
+    queryFn: () => getAdminSessionBill(token, id!),
     enabled: Boolean(token && id),
   })
 }
