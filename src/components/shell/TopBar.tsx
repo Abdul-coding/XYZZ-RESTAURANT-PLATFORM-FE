@@ -50,7 +50,7 @@ function Notifications() {
         <div className="px-4 py-8 text-center">
           <p className="text-sm font-medium">No notifications</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Complaints and refund alerts will appear here once <code className="font-mono">GET /admin/stream</code> is available.
+            You're all caught up.
           </p>
         </div>
       </PopoverContent>

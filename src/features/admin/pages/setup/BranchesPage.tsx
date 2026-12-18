@@ -116,7 +116,6 @@ export function BranchesPage() {
           empty={<EmptyState icon={Building2} title="No branches" action={<Button size="sm" onClick={() => setOpen(true)}><Plus /> New branch</Button>} />}
         />
       )}
-      <p className="mt-3 text-xs text-muted-foreground">Inactive branches appear once <code className="font-mono">GET /admin/branches</code> exists.</p>
       <CreateBranchSheet open={open} onOpenChange={setOpen} />
     </>
   )

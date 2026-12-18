@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { GripVertical, Loader2, Plus, Tags } from 'lucide-react'
+import { Loader2, Plus, Tags } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Skeleton, Switch } from '@/components/ui/controls'
 import { Dialog, DialogDescription, DialogTitle, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
-import { Tip } from '@/components/ui/menu'
 import { PageHeader } from '@/components/domain/PageHeader'
 import { EmptyState, ErrorState, errorMessage } from '@/components/domain/States'
 import { BranchRequired } from '../../components/BranchRequired'
@@ -85,7 +84,6 @@ function Categories({ branchId }: { branchId: string }) {
           <table className="w-full text-sm">
             <thead className="bg-muted/60 text-xs text-muted-foreground">
               <tr className="border-b">
-                <th className="w-10 px-3 py-2" aria-label="Reorder" />
                 <th className="px-3 py-2 text-left font-medium">Name</th>
                 <th className="px-3 py-2 text-right font-medium">Order</th>
                 <th className="px-3 py-2 text-right font-medium">Available items</th>
@@ -95,14 +93,11 @@ function Categories({ branchId }: { branchId: string }) {
             <tbody>
               {sorted.map((category) => (
                 <tr key={category.id} className="border-b last:border-0 hover:bg-muted/40">
-                  <td className="px-3 py-2.5 text-muted-foreground/40">
-                    <Tip content="Reordering needs PATCH /admin/menu-categories/:id"><GripVertical className="size-4" /></Tip>
-                  </td>
                   <td className="px-3 py-2.5 font-medium">{category.name}</td>
                   <td className="tabular px-3 py-2.5 text-right text-muted-foreground">{category.displayOrder ?? '—'}</td>
                   <td className="tabular px-3 py-2.5 text-right">{category.items.filter((item) => item.isAvailable !== false).length}</td>
                   <td className="px-3 py-2.5">
-                    <Tip content="Waiting on PATCH /admin/menu-categories/:id"><span><Switch checked={category.isActive !== false} disabled aria-label={`${category.name} active`} /></span></Tip>
+                    <Switch checked={category.isActive !== false} disabled aria-label={`${category.name} active`} />
                   </td>
                 </tr>
               ))}

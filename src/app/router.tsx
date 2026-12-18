@@ -29,13 +29,24 @@ const BranchDetailPage = page(() => import('@/features/admin/pages/setup/BranchD
 const TablesPage = page(() => import('@/features/admin/pages/setup/TablesPage'), 'TablesPage')
 const StaffPage = page(() => import('@/features/admin/pages/staff/StaffPage'), 'StaffPage')
 const OrdersPage = page(() => import('@/features/admin/pages/orders/OrdersPage'), 'OrdersPage')
+const OrderDetailPage = page(() => import('@/features/admin/pages/orders/OrderDetailPage'), 'OrderDetailPage')
+const PaymentsPage = page(() => import('@/features/admin/pages/orders/PaymentsPage'), 'PaymentsPage')
+const RefundsPage = page(() => import('@/features/admin/pages/orders/RefundsPage'), 'RefundsPage')
 const CustomersPage = page(() => import('@/features/admin/pages/customers/CustomersPage'), 'CustomersPage')
+const CustomerDetailPage = page(() => import('@/features/admin/pages/customers/CustomerDetailPage'), 'CustomerDetailPage')
+const ComplaintsPage = page(() => import('@/features/admin/pages/customers/ComplaintsPage'), 'ComplaintsPage')
+const ComplaintDetailPage = page(() => import('@/features/admin/pages/customers/ComplaintDetailPage'), 'ComplaintDetailPage')
+const RatingsPage = page(() => import('@/features/admin/pages/customers/RatingsPage'), 'RatingsPage')
+const TipsPage = page(() => import('@/features/admin/pages/customers/TipsPage'), 'TipsPage')
+const BillsPage = page(() => import('@/features/admin/pages/live/BillsPage'), 'BillsPage')
 const WaiterStatusPage = page(() => import('@/features/admin/pages/staff/WaiterStatusPage'), 'WaiterStatusPage')
+const StaffDetailPage = page(() => import('@/features/admin/pages/staff/StaffDetailPage'), 'StaffDetailPage')
 const ReportsPage = page(() => import('@/features/admin/pages/insights/ReportsPage'), 'ReportsPage')
+const AuditPage = page(() => import('@/features/admin/pages/insights/AuditPage'), 'AuditPage')
+const TaxesPage = page(() => import('@/features/admin/pages/menu/TaxesPage'), 'TaxesPage')
+const OffersPage = page(() => import('@/features/admin/pages/menu/OffersPage'), 'OffersPage')
 const SettingsPage = page(() => import('@/features/admin/pages/system/SettingsPage'), 'SettingsPage')
 const ProfilePage = page(() => import('@/features/admin/pages/system/ProfilePage'), 'ProfilePage')
-const PendingPage = lazy(async () => ({ default: (await import('@/features/admin/pages/PendingPages')).PendingPage }))
-const PendingDetailPage = lazy(async () => ({ default: (await import('@/features/admin/pages/PendingPages')).PendingDetailPage }))
 
 function gate(capability: Capability, element: ReactNode) {
   return <RequireCapability capability={capability}>{element}</RequireCapability>
@@ -80,28 +91,28 @@ export const router = createBrowserRouter([
           { path: '/live', element: <Navigate to="/live/orders" replace /> },
           { path: '/live/orders', element: gate('live.orders', <LiveOrdersPage />) },
           { path: '/live/kitchen', element: gate('live.kitchen', <KitchenMonitorPage />) },
-          { path: '/live/bills', element: gate('live.bills', <PendingPage page="bills" />) },
+          { path: '/live/bills', element: gate('live.bills', <BillsPage />) },
           { path: '/live/floor', element: gate('live.floor', <FloorPage />) },
 
           { path: '/orders', element: gate('orders', <OrdersPage />) },
-          { path: '/orders/:orderId', element: gate('orders', <PendingDetailPage page="order" />) },
-          { path: '/payments', element: gate('payments', <PendingPage page="payments" />) },
-          { path: '/refunds', element: gate('refunds', <PendingPage page="refunds" />) },
+          { path: '/orders/:orderId', element: gate('orders', <OrderDetailPage />) },
+          { path: '/payments', element: gate('payments', <PaymentsPage />) },
+          { path: '/refunds', element: gate('refunds', <RefundsPage />) },
 
           { path: '/customers', element: gate('customers', <CustomersPage />) },
-          { path: '/customers/:customerId', element: gate('customers', <PendingDetailPage page="customer" />) },
-          { path: '/complaints', element: gate('complaints', <PendingPage page="complaints" />) },
-          { path: '/complaints/:complaintId', element: gate('complaints', <PendingDetailPage page="complaint" />) },
-          { path: '/ratings', element: gate('ratings', <PendingPage page="ratings" />) },
-          { path: '/tips', element: gate('tips', <PendingPage page="tips" />) },
+          { path: '/customers/:customerId', element: gate('customers', <CustomerDetailPage />) },
+          { path: '/complaints', element: gate('complaints', <ComplaintsPage />) },
+          { path: '/complaints/:complaintId', element: gate('complaints', <ComplaintDetailPage />) },
+          { path: '/ratings', element: gate('ratings', <RatingsPage />) },
+          { path: '/tips', element: gate('tips', <TipsPage />) },
 
           { path: '/menu', element: <Navigate to="/menu/items" replace /> },
           { path: '/menu/categories', element: gate('menu', <CategoriesPage />) },
           { path: '/menu/items', element: gate('menu', <MenuItemsPage />) },
           { path: '/menu/items/new', element: gate('menu', <ItemEditorPage />) },
           { path: '/menu/items/:itemId', element: gate('menu', <ItemEditorPage />) },
-          { path: '/menu/taxes', element: gate('menu.taxes', <PendingPage page="taxes" />) },
-          { path: '/menu/offers', element: gate('menu.offers', <PendingPage page="offers" />) },
+          { path: '/menu/taxes', element: gate('menu.taxes', <TaxesPage />) },
+          { path: '/menu/offers', element: gate('menu.offers', <OffersPage />) },
 
           { path: '/setup/branches', element: gate('setup.branches', <BranchesPage />) },
           { path: '/setup/branches/:branchId', element: gate('setup.branches', <BranchDetailPage />) },
@@ -109,10 +120,10 @@ export const router = createBrowserRouter([
 
           { path: '/staff', element: gate('staff', <StaffPage />) },
           { path: '/staff/waiters', element: gate('staff.waiters', <WaiterStatusPage />) },
-          { path: '/staff/:userId', element: gate('staff', <PendingDetailPage page="staff" />) },
+          { path: '/staff/:userId', element: gate('staff', <StaffDetailPage />) },
 
           { path: '/reports', element: gate('reports', <ReportsPage />) },
-          { path: '/audit', element: gate('audit', <PendingPage page="audit" />) },
+          { path: '/audit', element: gate('audit', <AuditPage />) },
 
           { path: '/settings', element: gate('settings', <SettingsPage />) },
           { path: '/profile', element: <ProfilePage /> },

@@ -3,7 +3,7 @@ import { AlertTriangle, ChefHat, Columns3, List, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { formatMoney } from '@/api/money'
-import type { Order } from '@/api/types'
+import type { AdminOrder, Order } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Segmented, Skeleton, Switch } from '@/components/ui/controls'
 import { Select } from '@/components/ui/input'
@@ -16,15 +16,35 @@ import { StatusBadge } from '@/components/domain/StatusBadge'
 import { formatRelative, formatTime, minutesSince } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { itemProgress, OrderSheet, stageOf, tableLabel, type BoardStage } from '../../components/orders'
+import { useRecentOrdersByStatus } from '../../queries'
 import { useScopedLive } from '../../useScopedLive'
 
-const columns: { stage: BoardStage | 'COMPLETED' | 'CANCELLED'; label: string; dot: string; pending?: string }[] = [
+const columns: { stage: BoardStage | 'COMPLETED' | 'CANCELLED'; label: string; dot: string; recent?: boolean }[] = [
   { stage: 'ORDER_PLACED', label: 'Placed', dot: 'bg-info' },
   { stage: 'PREPARING', label: 'Preparing', dot: 'bg-warning' },
   { stage: 'READY', label: 'Ready to deliver', dot: 'bg-success' },
-  { stage: 'COMPLETED', label: 'Completed · 30m', dot: 'bg-neutral', pending: 'GET /admin/orders?status=COMPLETED' },
-  { stage: 'CANCELLED', label: 'Cancelled · 30m', dot: 'bg-neutral', pending: 'GET /admin/orders?status=CANCELLED' },
+  { stage: 'COMPLETED', label: 'Completed · 30m', dot: 'bg-neutral', recent: true },
+  { stage: 'CANCELLED', label: 'Cancelled · 30m', dot: 'bg-neutral', recent: true },
 ]
+
+function RecentOrderCard({ order }: { order: AdminOrder }) {
+  return (
+    <div className="grid gap-1.5 rounded-md border bg-card p-3 text-left shadow-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate font-mono text-[13px] font-semibold" title={order.orderNumber}>{order.orderNumber}</span>
+        <StatusBadge kind="order" value={order.status} />
+      </div>
+      <div className="flex items-center justify-between text-[13px] text-muted-foreground">
+        <span className="font-medium text-foreground">Table {order.tableNumber ?? '—'}</span>
+        <span className="tabular">{formatMoney(order.totalAmount)}</span>
+      </div>
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>{order.itemCount} {order.itemCount === 1 ? 'item' : 'items'}{order.waiterName ? ` · ${order.waiterName}` : ''}</span>
+        <span title={formatRelative(order.createdAt)}>{formatTime(order.createdAt)}</span>
+      </div>
+    </div>
+  )
+}
 
 function OrderCard({ order, onOpen }: { order: Order; onOpen: () => void }) {
   const progress = itemProgress(order)
@@ -74,7 +94,9 @@ export function LiveOrdersPage() {
   const view = params.get('view') === 'table' ? 'table' : 'board'
   const onlyDelayed = params.get('delayed') === '1'
   const tableFilter = params.get('table') ?? ''
-  const { orders } = useScopedLive()
+  const { orders, branchIds } = useScopedLive()
+  const completed = useRecentOrdersByStatus('COMPLETED', branchIds)
+  const cancelledOrders = useRecentOrdersByStatus('CANCELLED', branchIds)
   const [selected, setSelected] = useState<Order | null>(null)
 
   const setParam = (key: string, value: string | null) =>
@@ -102,7 +124,7 @@ export function LiveOrdersPage() {
   const tableColumns = useMemo<ColumnDef<Order, unknown>[]>(() => [
     { accessorKey: 'orderNumber', header: 'Order', cell: ({ row }) => <span className="font-mono text-[12.5px] font-medium">{row.original.orderNumber}</span> },
     { id: 'table', header: 'Table', accessorFn: (order) => order.diningSession?.table?.tableNumber ?? 0, cell: ({ row }) => tableLabel(row.original) },
-    { id: 'stage', header: 'Stage', accessorFn: stageOf, cell: ({ row }) => stageOf(row.original) === 'READY' ? <StatusBadge kind="orderItem" value="READY" /> : <StatusBadge kind="order" value={row.original.status} /> },
+    { id: 'stage', header: 'Stage', accessorFn: stageOf, cell: ({ row }) => <StatusBadge kind="order" value={row.original.status} /> },
     { id: 'items', header: 'Items', accessorFn: (order) => itemProgress(order).ready, cell: ({ row }) => { const p = itemProgress(row.original); return <span className="tabular">{p.ready}/{p.total} ready</span> } },
     { accessorKey: 'createdAt', header: 'Placed', cell: ({ row }) => <span title={formatRelative(row.original.createdAt)}>{formatTime(row.original.createdAt)}</span> },
     { id: 'age', header: 'Age', accessorFn: (order) => minutesSince(order.createdAt), cell: ({ row }) => <AgeTimer since={row.original.createdAt} /> },
@@ -121,7 +143,7 @@ export function LiveOrdersPage() {
         actions={
           <>
             <Tip content="Refresh now">
-              <Button variant="secondary" size="icon" onClick={orders.refetch} aria-label="Refresh"><RefreshCw /></Button>
+              <Button variant="secondary" size="icon" onClick={() => { orders.refetch(); completed.refetch(); cancelledOrders.refetch() }} aria-label="Refresh"><RefreshCw /></Button>
             </Tip>
             <Segmented
               value={view}
@@ -141,9 +163,6 @@ export function LiveOrdersPage() {
           <Switch checked={onlyDelayed} onCheckedChange={(checked) => setParam('delayed', checked ? '1' : null)} aria-label="Only delayed" />
           Only delayed (15m+)
         </label>
-        <Tip content="Waiter and channel filters need GET /admin/orders">
-          <span className="text-xs text-muted-foreground underline decoration-dotted underline-offset-4">More filters</span>
-        </Tip>
       </div>
 
       {orders.isError ? (
@@ -162,18 +181,29 @@ export function LiveOrdersPage() {
       ) : (
         <div className="grid auto-cols-[minmax(248px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
           {columns.map((column) => {
-            const items = column.pending ? [] : visible.filter((order) => stageOf(order) === column.stage)
+            const recentQuery = column.stage === 'COMPLETED' ? completed : column.stage === 'CANCELLED' ? cancelledOrders : null
+            const recent = (recentQuery?.data ?? [])
+              .filter((order) => !tableFilter || String(order.tableNumber) === tableFilter)
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            const items = column.recent ? [] : visible.filter((order) => stageOf(order) === column.stage)
+            const count = column.recent ? recent.length : items.length
             return (
               <section key={column.stage} aria-label={column.label} className="flex min-h-[320px] flex-col rounded-lg border bg-muted/40">
                 <header className="flex items-center justify-between px-3 py-2.5">
                   <span className="flex items-center gap-2 text-[13px] font-medium"><span className={cn('size-2 rounded-full', column.dot)} />{column.label}</span>
-                  {!column.pending && <span className="tabular rounded bg-background px-1.5 text-xs text-muted-foreground">{items.length}</span>}
+                  <span className="tabular rounded bg-background px-1.5 text-xs text-muted-foreground">{count}</span>
                 </header>
                 <div className="grid content-start gap-2 px-2 pb-2">
-                  {column.pending ? (
-                    <div className="rounded-md border border-dashed bg-background/60 px-3 py-6 text-center text-xs text-muted-foreground">
-                      Waiting on <code className="font-mono">{column.pending}</code>
-                    </div>
+                  {column.recent ? (
+                    recentQuery?.isLoading ? (
+                      <Skeleton className="h-24" />
+                    ) : recentQuery?.isError ? (
+                      <div className="rounded-md border border-dashed bg-background/60 px-3 py-6 text-center text-xs text-muted-foreground">Couldn't load {column.label.split(' ')[0].toLowerCase()} orders</div>
+                    ) : recent.length === 0 ? (
+                      <div className="rounded-md border border-dashed bg-background/60 px-3 py-6 text-center text-xs text-muted-foreground">No orders</div>
+                    ) : (
+                      recent.map((order) => <RecentOrderCard key={order.id} order={order} />)
+                    )
                   ) : orders.isLoading ? (
                     [0, 1].map((row) => <Skeleton key={row} className="h-32" />)
                   ) : items.length === 0 ? (

@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowLeft, ChevronRight, ListOrdered, LockKeyhole, Minus, Plus, ReceiptText, Trash2 } from 'lucide-react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { formatMoney } from '../../api/money'
 import {
@@ -9,10 +10,19 @@ import { openEventStream } from '../../api/sse'
 import type { CartItemInput, CartQuote, DiningSession, MenuCategory, Order, PaymentIntent, ScanResult } from '../../api/types'
 import { writeDiningCredentials } from '../../api/session'
 import { messageOf, Notice } from '../../components/Notice'
+import { Button } from '@/components/ui/button'
+import { Field, Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
 import { MenuBoard } from './MenuBoard'
 import { OrderList } from './OrderList'
 
-type CartLine = CartItemInput & { label: string }
+export type CartLine = CartItemInput & { label: string; detail?: string; unitPrice: number }
+type View = 'menu' | 'cart' | 'orders'
+
+function sameLine(a: CartItemInput, b: CartItemInput) {
+  const addons = (line: CartItemInput) => [...(line.addonIds ?? [])].sort().join(',')
+  return a.menuItemId === b.menuItemId && (a.variantId ?? '') === (b.variantId ?? '') && addons(a) === addons(b)
+}
 
 export function TableSession() {
   const { qrToken = '' } = useParams()
@@ -28,7 +38,9 @@ export function TableSession() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
-  const [live, setLive] = useState('')
+  const [view, setView] = useState<View>('menu')
+  const [payMode, setPayMode] = useState<'ONLINE' | 'TABLE'>('ONLINE')
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     let stop = () => {}
@@ -55,12 +67,11 @@ export function TableSession() {
       stop = openEventStream(
         `/events/customer/${opened.id}`,
         { 'X-Session-Token': opened.sessionToken },
-        (event) => {
-          setLive(event.event)
+        () => {
           void listSessionOrders(opened.id, opened.sessionToken).then(setOrders).catch(() => undefined)
           void getSession(opened.id, opened.sessionToken).then(setSession).catch(() => undefined)
         },
-        (streamError) => setLive(streamError.message),
+        () => undefined,
       )
     }
 
@@ -87,27 +98,29 @@ export function TableSession() {
     return () => window.clearTimeout(timer)
   }, [cart, scan])
 
-  function addLine(item: CartItemInput, label: string) {
-    setCart((current) => [...current, { ...item, label }])
+  function addLine(item: CartLine) {
+    setCart((current) => {
+      const index = current.findIndex((line) => sameLine(line, item))
+      if (index === -1) return [...current, item]
+      return current.map((line, i) => i === index ? { ...line, quantity: Math.min(50, line.quantity + item.quantity) } : line)
+    })
     setStatus('')
   }
 
-  async function identify(event: FormEvent) {
-    event.preventDefault()
-    if (!session) return
-    setError('')
-    try {
-      await identifyCustomer(session.sessionToken, {
-        diningSessionId: session.id,
-        phone: phone || undefined,
-        email: email || undefined,
-        name: name || undefined,
-      })
-      setSession(await getSession(session.id, session.sessionToken))
-      setStatus('You are checked in for this table')
-    } catch (caught) {
-      setError(messageOf(caught))
-    }
+  function changeQuantity(index: number, delta: number) {
+    setCart((current) => current
+      .map((line, i) => i === index ? { ...line, quantity: Math.min(50, line.quantity + delta) } : line)
+      .filter((line) => line.quantity > 0))
+  }
+
+  function removeOne(menuItemId: string) {
+    setCart((current) => {
+      const index = current.map((line) => line.menuItemId).lastIndexOf(menuItemId)
+      if (index === -1) return current
+      return current
+        .map((line, i) => i === index ? { ...line, quantity: line.quantity - 1 } : line)
+        .filter((line) => line.quantity > 0)
+    })
   }
 
   function items(): CartItemInput[] {
@@ -116,10 +129,35 @@ export function TableSession() {
     }))
   }
 
+  async function act(action: () => Promise<void>) {
+    setError('')
+    setBusy(true)
+    try {
+      await action()
+    } catch (caught) {
+      setError(messageOf(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function identify(event: FormEvent) {
+    event.preventDefault()
+    if (!session) return
+    await act(async () => {
+      await identifyCustomer(session.sessionToken, {
+        diningSessionId: session.id,
+        phone: phone.trim(),
+        email: email.trim(),
+        name: name || undefined,
+      })
+      setSession(await getSession(session.id, session.sessionToken))
+    })
+  }
+
   async function payOnline() {
     if (!session || !scan) return
-    setError('')
-    try {
+    await act(async () => {
       const intent = await createPaymentIntent(session.sessionToken, {
         branchId: scan.branch.id,
         diningSessionId: session.id,
@@ -131,16 +169,14 @@ export function TableSession() {
       setCart([])
       setBill(null)
       setOrders(await listSessionOrders(session.id, session.sessionToken))
-      setStatus('Paid online. The kitchen has the order.')
-    } catch (caught) {
-      setError(messageOf(caught))
-    }
+      setStatus('Paid. The kitchen has your order.')
+      setView('orders')
+    })
   }
 
   async function payAtTable() {
     if (!session || !scan) return
-    setError('')
-    try {
+    await act(async () => {
       const intent = await createPaymentIntent(session.sessionToken, {
         branchId: scan.branch.id,
         diningSessionId: session.id,
@@ -149,16 +185,14 @@ export function TableSession() {
       })
       setBill(intent)
       setCart([])
-      setStatus('Waiting for a waiter to collect payment')
-    } catch (caught) {
-      setError(messageOf(caught))
-    }
+      setStatus('A waiter is on the way to collect payment.')
+      setView('orders')
+    })
   }
 
   async function placeDemoOrder() {
     if (!session || !scan) return
-    setError('')
-    try {
+    await act(async () => {
       await createDemoOrder(session.sessionToken, {
         branchId: scan.branch.id,
         diningSessionId: session.id,
@@ -169,33 +203,25 @@ export function TableSession() {
       setCart([])
       setOrders(await listSessionOrders(session.id, session.sessionToken))
       setStatus('Demo order sent to the kitchen')
-    } catch (caught) {
-      setError(messageOf(caught))
-    }
+      setView('orders')
+    })
   }
 
   async function dropBill() {
     if (!session || !bill) return
-    setError('')
-    try {
+    await act(async () => {
       await cancelBill(session.sessionToken, bill.id)
       setBill(null)
       setStatus('Unpaid bill cancelled')
-    } catch (caught) {
-      setError(messageOf(caught))
-    }
+    })
   }
 
   async function finishVisit() {
     if (!session) return
-    setError('')
-    try {
-      const closed = await closeSession(session.id, session.sessionToken)
-      setSession(closed)
-      setStatus('Visit closed')
-    } catch (caught) {
-      setError(messageOf(caught))
-    }
+    await act(async () => {
+      setSession(await closeSession(session.id, session.sessionToken))
+      setStatus('Visit closed. Thank you for dining with us.')
+    })
   }
 
   async function reloadOrders() {
@@ -203,56 +229,200 @@ export function TableSession() {
     setOrders(await listSessionOrders(session.id, session.sessionToken))
   }
 
+  const count = cart.reduce((sum, line) => sum + line.quantity, 0)
+  const estimate = cart.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0)
+  const quantities = cart.reduce<Record<string, number>>((all, line) => {
+    all[line.menuItemId] = (all[line.menuItemId] ?? 0) + line.quantity
+    return all
+  }, {})
+  const activeOrders = orders.filter((order) => order.status !== 'COMPLETED' && order.status !== 'CANCELLED').length
+  const active = session?.status === 'ACTIVE'
+  const place = scan ? `Table ${scan.table.number} · ${scan.branch.name}` : 'Opening your table…'
+  const title = view === 'cart' ? 'Your order' : view === 'orders' ? 'Your orders' : 'What would you like?'
+
   return (
-    <>
-      <h1>{scan ? `${scan.branch.name} · Table ${scan.table.number}` : 'Table'}</h1>
-      <p>{session ? `Visit ${session.status}` : 'Opening the table…'}{live ? ` · live: ${live}` : ''}</p>
-      <Notice error={error} status={status} />
-      {session?.status === 'ACTIVE' && <MenuBoard categories={menu} onAdd={addLine} />}
-      {cart.length > 0 && (
-        <section className="card">
-          <h2>Cart</h2>
-          <ul>
-            {cart.map((line, index) => (
-              <li key={`${line.menuItemId}-${index}`}>{line.quantity} × {line.label}</li>
-            ))}
-          </ul>
-          {quote && <p>Total {formatMoney(quote.total)} including tax {formatMoney(quote.taxAmount)}</p>}
-          <button type="button" className="secondary" onClick={() => setCart([])}>Clear</button>
-        </section>
-      )}
-      {session && cart.length > 0 && (
-        <section className="card">
-          <h2>Checkout</h2>
-          {!session.customerId && (
-            <form onSubmit={(event) => void identify(event)} className="stack">
-              <p>Phone or email is required before payment.</p>
-              <label>Name<input value={name} onChange={(event) => setName(event.target.value)} /></label>
-              <label>Phone<input value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
-              <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-              <button type="submit">Continue</button>
-            </form>
+    <div className="mx-auto min-h-dvh max-w-md bg-background pb-32">
+      <header className="sticky top-0 z-20 border-b bg-card/95 px-4 py-3 backdrop-blur">
+        <div className="flex items-center gap-2">
+          {view !== 'menu' && (
+            <Button variant="ghost" size="icon" className="-ml-2 size-11" aria-label="Back to menu" onClick={() => setView('menu')}>
+              <ArrowLeft className="!size-5" />
+            </Button>
           )}
-          {session.customerId && (
-            <div className="row">
-              <button type="button" onClick={() => void payOnline()}>Pay online</button>
-              <button type="button" className="secondary" onClick={() => void payAtTable()}>Pay at table</button>
-              <button type="button" className="secondary" onClick={() => void placeDemoOrder()}>Demo order</button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] text-muted-foreground">{place}</p>
+            <h1 className="text-xl font-bold tracking-tight">{title}</h1>
+          </div>
+          {view === 'menu' && session && (
+            <Button variant="secondary" size="icon" className="relative size-11 rounded-xl" aria-label="Your orders" onClick={() => setView('orders')}>
+              <ListOrdered className="!size-5" />
+              {activeOrders > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">{activeOrders}</span>
+              )}
+            </Button>
+          )}
+        </div>
+      </header>
+
+      <div className="space-y-4 px-4 pt-4">
+        <Notice error={error} status={status} />
+
+        {bill && view !== 'cart' && (
+          <div className="flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning-subtle p-3.5">
+            <ReceiptText className="size-5 shrink-0 text-warning" aria-hidden />
+            <div className="min-w-0 flex-1 text-sm">
+              <div className="font-semibold">{formatMoney(bill.totalAmount)} to pay at the table</div>
+              <div className="text-muted-foreground">A waiter will collect cash or card.</div>
             </div>
+            <Button variant="secondary" size="sm" className="h-10" disabled={busy} onClick={() => void dropBill()}>Cancel</Button>
+          </div>
+        )}
+
+        {session && !active && view === 'menu' && (
+          <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">This visit is closed. Scan the table QR again to start a new one.</p>
+        )}
+
+        {view === 'menu' && active && (
+          <MenuBoard categories={menu} quantities={quantities} onAdd={addLine} onRemoveOne={removeOne} />
+        )}
+
+        {view === 'cart' && (
+          <>
+            {cart.length === 0 ? (
+              <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Your cart is empty.</p>
+            ) : (
+              <section className="rounded-2xl border bg-card px-3.5">
+                {cart.map((line, index) => (
+                  <div key={`${line.menuItemId}-${index}`} className="flex items-center gap-3 border-b py-3 last:border-b-0">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[15px] font-medium">{line.label}</div>
+                      {line.detail && <div className="truncate text-[13px] text-muted-foreground">{line.detail}</div>}
+                    </div>
+                    <div className="flex h-9 items-center rounded-lg border">
+                      <button type="button" className="grid size-9 place-items-center text-primary" aria-label={line.quantity === 1 ? `Remove ${line.label}` : 'Remove one'} onClick={() => changeQuantity(index, -1)}>
+                        {line.quantity === 1 ? <Trash2 className="size-4" /> : <Minus className="size-4" />}
+                      </button>
+                      <span className="min-w-5 text-center text-sm font-semibold tabular">{line.quantity}</span>
+                      <button type="button" className="grid size-9 place-items-center text-primary" aria-label="Add one" onClick={() => changeQuantity(index, 1)}>
+                        <Plus className="size-4" />
+                      </button>
+                    </div>
+                    <span className="w-20 text-right text-sm font-semibold tabular">{formatMoney(line.unitPrice * line.quantity)}</span>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {quote && (
+              <section className="space-y-2 rounded-2xl border bg-card p-3.5 text-sm tabular">
+                <div className="flex justify-between text-muted-foreground"><span>Item total</span><span>{formatMoney(quote.subtotal)}</span></div>
+                <div className="flex justify-between text-muted-foreground"><span>Tax {Number(quote.taxPercentage)}%</span><span>{formatMoney(quote.taxAmount)}</span></div>
+                <div className="flex justify-between border-t border-dashed pt-2 text-base font-bold"><span>To pay</span><span>{formatMoney(quote.total)}</span></div>
+              </section>
+            )}
+
+            {session && cart.length > 0 && !session.customerId && (
+              <form id="identify" onSubmit={(event) => void identify(event)} className="space-y-3 rounded-2xl border bg-card p-3.5">
+                <div>
+                  <h2 className="text-[15px] font-semibold">Your details</h2>
+                  <p className="text-[13px] text-muted-foreground">Phone and email are needed before you pay, so we can send your receipt.</p>
+                </div>
+                <Field label="Phone" htmlFor="guest-phone" required>
+                  <Input id="guest-phone" type="tel" autoComplete="tel" required className="h-11 text-base" value={phone} onChange={(event) => setPhone(event.target.value)} />
+                </Field>
+                <Field label="Email" htmlFor="guest-email" required>
+                  <Input id="guest-email" type="email" autoComplete="email" required className="h-11 text-base" value={email} onChange={(event) => setEmail(event.target.value)} />
+                </Field>
+                <Field label="Name (optional)" htmlFor="guest-name">
+                  <Input id="guest-name" autoComplete="given-name" className="h-11 text-base" value={name} onChange={(event) => setName(event.target.value)} />
+                </Field>
+              </form>
+            )}
+
+            {session?.customerId && cart.length > 0 && (
+              <fieldset className="space-y-2.5">
+                <legend className="mb-2.5 text-[15px] font-semibold">How would you like to pay?</legend>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {([
+                    ['ONLINE', 'Pay now', 'UPI or card. The kitchen starts right away.'],
+                    ['TABLE', 'At the table', 'A waiter collects cash or card.'],
+                  ] as const).map(([mode, label, hint]) => (
+                    <label
+                      key={mode}
+                      className={cn(
+                        'flex cursor-pointer flex-col gap-1 rounded-2xl border bg-card p-3',
+                        payMode === mode && 'border-2 border-primary bg-primary-subtle',
+                      )}
+                    >
+                      <span className="flex items-center justify-between text-sm font-semibold">
+                        {label}
+                        <input type="radio" name="pay-mode" className="size-4 accent-primary" checked={payMode === mode} onChange={() => setPayMode(mode)} />
+                      </span>
+                      <span className="text-xs text-muted-foreground">{hint}</span>
+                    </label>
+                  ))}
+                </div>
+                <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => void placeDemoOrder()}>
+                  Place a demo order instead
+                </button>
+              </fieldset>
+            )}
+          </>
+        )}
+
+        {view === 'orders' && session && (
+          <>
+            <OrderList orders={orders} sessionToken={session.sessionToken} onChange={() => void reloadOrders()} />
+            {active && (
+              <Button variant="ghost" className="h-11 w-full text-muted-foreground" disabled={busy} onClick={() => void finishVisit()}>
+                I'm done, close my visit
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+
+      {view === 'menu' && active && count > 0 && (
+        <BottomBar>
+          <button
+            type="button"
+            onClick={() => setView('cart')}
+            className="flex h-14 w-full items-center justify-between rounded-2xl bg-primary px-4 text-primary-foreground shadow-lg shadow-primary/30"
+          >
+            <span className="text-left text-xs leading-tight opacity-90">
+              {count} {count === 1 ? 'item' : 'items'}
+              <strong className="block text-base opacity-100 tabular">{formatMoney(estimate)}</strong>
+            </span>
+            <span className="flex items-center gap-1 font-semibold">View cart <ChevronRight className="size-5" /></span>
+          </button>
+        </BottomBar>
+      )}
+
+      {view === 'cart' && session && cart.length > 0 && (
+        <BottomBar>
+          {!session.customerId ? (
+            <Button type="submit" form="identify" className="h-14 w-full rounded-2xl text-base font-semibold" disabled={busy || !phone.trim() || !email.trim()}>
+              Continue
+            </Button>
+          ) : payMode === 'ONLINE' ? (
+            <Button className="h-14 w-full rounded-2xl text-base font-semibold" disabled={busy} onClick={() => void payOnline()}>
+              <LockKeyhole /> Pay {quote ? formatMoney(quote.total) : ''}
+            </Button>
+          ) : (
+            <Button className="h-14 w-full rounded-2xl text-base font-semibold" disabled={busy} onClick={() => void payAtTable()}>
+              Send order, pay at table
+            </Button>
           )}
-        </section>
+        </BottomBar>
       )}
-      {bill && (
-        <section className="card">
-          <h2>Table bill</h2>
-          <p>{bill.status} · {formatMoney(bill.totalAmount)}</p>
-          <button type="button" className="secondary" onClick={() => void dropBill()}>Cancel bill</button>
-        </section>
-      )}
-      {session && <OrderList orders={orders} sessionToken={session.sessionToken} onChange={() => void reloadOrders()} />}
-      {session?.status === 'ACTIVE' && (
-        <button type="button" className="secondary" onClick={() => void finishVisit()}>Close visit</button>
-      )}
-    </>
+    </div>
+  )
+}
+
+function BottomBar({ children }: { children: ReactNode }) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background to-transparent px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6">
+      <div className="mx-auto max-w-md">{children}</div>
+    </div>
   )
 }
