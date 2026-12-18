@@ -4,20 +4,21 @@ import { useParams } from 'react-router-dom'
 import { formatMoney } from '../../api/money'
 import {
   calculateCart, cancelBill, closeSession, confirmPayment, createDemoOrder, createPaymentIntent,
-  getMenu, getSession, identifyCustomer, listSessionOrders, openSession, scanTable,
+  getMenu, getSession, getSessionBill, identifyCustomer, scanTable,
 } from '../../api/restaurant'
 import { openEventStream } from '../../api/sse'
-import type { CartItemInput, CartQuote, DiningSession, MenuCategory, Order, PaymentIntent, ScanResult } from '../../api/types'
-import { writeDiningCredentials } from '../../api/session'
+import type { CartItemInput, CartQuote, DiningCredentials, DiningSession, MenuCategory, ScanResult, SessionBill } from '../../api/types'
 import { messageOf, Notice } from '../../components/Notice'
 import { Button } from '@/components/ui/button'
 import { Field, Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { BillSummary } from './BillSummary'
 import { MenuBoard } from './MenuBoard'
 import { OrderList } from './OrderList'
+import { openTableVisit } from './visit'
 
 export type CartLine = CartItemInput & { label: string; detail?: string; unitPrice: number }
-type View = 'menu' | 'cart' | 'orders'
+type View = 'menu' | 'cart' | 'orders' | 'last'
 
 function sameLine(a: CartItemInput, b: CartItemInput) {
   const addons = (line: CartItemInput) => [...(line.addonIds ?? [])].sort().join(',')
@@ -31,8 +32,10 @@ export function TableSession() {
   const [menu, setMenu] = useState<MenuCategory[]>([])
   const [cart, setCart] = useState<CartLine[]>([])
   const [quote, setQuote] = useState<CartQuote | null>(null)
-  const [orders, setOrders] = useState<Order[]>([])
-  const [bill, setBill] = useState<PaymentIntent | null>(null)
+  const [bill, setBill] = useState<SessionBill | null>(null)
+  const [previous, setPrevious] = useState<DiningCredentials | null>(null)
+  const [lastBill, setLastBill] = useState<SessionBill | null>(null)
+  const [visitNumber, setVisitNumber] = useState(0)
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
@@ -51,24 +54,23 @@ export function TableSession() {
       const found = await scanTable(qrToken)
       if (cancelled) return
       setScan(found)
-      const opened = found.activeSession
-        ? await getSession(found.activeSession.id, found.activeSession.sessionToken)
-        : await openSession(found.table.id)
+      const { session: opened, previous: closed } = await openTableVisit(qrToken, found.table.id)
       if (cancelled) return
       setSession(opened)
-      writeDiningCredentials({ sessionId: opened.id, sessionToken: opened.sessionToken })
-      const [categories, visitOrders] = await Promise.all([
+      setPrevious(closed ?? null)
+      const [categories, visitBill] = await Promise.all([
         getMenu(found.branch.id),
-        listSessionOrders(opened.id, opened.sessionToken),
+        getSessionBill(opened.id, opened.sessionToken),
       ])
       if (cancelled) return
       setMenu(categories)
-      setOrders(visitOrders)
+      setBill(visitBill)
       stop = openEventStream(
         `/events/customer/${opened.id}`,
         { 'X-Session-Token': opened.sessionToken },
         () => {
-          void listSessionOrders(opened.id, opened.sessionToken).then(setOrders).catch(() => undefined)
+          if (cancelled) return
+          void getSessionBill(opened.id, opened.sessionToken).then(setBill).catch(() => undefined)
           void getSession(opened.id, opened.sessionToken).then(setSession).catch(() => undefined)
         },
         () => undefined,
@@ -80,7 +82,7 @@ export function TableSession() {
       cancelled = true
       stop()
     }
-  }, [qrToken])
+  }, [qrToken, visitNumber])
 
   useEffect(() => {
     if (!scan || cart.length === 0) {
@@ -167,8 +169,7 @@ export function TableSession() {
       const reference = `demo_pay_${crypto.randomUUID().replace(/-/g, '')}`
       await confirmPayment(session.sessionToken, intent.id, reference)
       setCart([])
-      setBill(null)
-      setOrders(await listSessionOrders(session.id, session.sessionToken))
+      await reloadBill()
       setStatus('Paid. The kitchen has your order.')
       setView('orders')
     })
@@ -177,14 +178,14 @@ export function TableSession() {
   async function payAtTable() {
     if (!session || !scan) return
     await act(async () => {
-      const intent = await createPaymentIntent(session.sessionToken, {
+      await createPaymentIntent(session.sessionToken, {
         branchId: scan.branch.id,
         diningSessionId: session.id,
         channel: 'PAY_AT_TABLE',
         items: items(),
       })
-      setBill(intent)
       setCart([])
+      await reloadBill()
       setStatus('A waiter is on the way to collect payment.')
       setView('orders')
     })
@@ -201,18 +202,18 @@ export function TableSession() {
         provider: 'DEMO',
       })
       setCart([])
-      setOrders(await listSessionOrders(session.id, session.sessionToken))
+      await reloadBill()
       setStatus('Demo order sent to the kitchen')
       setView('orders')
     })
   }
 
   async function dropBill() {
-    if (!session || !bill) return
+    if (!session || !unpaid) return
     await act(async () => {
-      await cancelBill(session.sessionToken, bill.id)
-      setBill(null)
-      setStatus('Unpaid bill cancelled')
+      await cancelBill(session.sessionToken, unpaid.id)
+      await reloadBill()
+      setStatus('Unpaid order cancelled')
     })
   }
 
@@ -224,9 +225,27 @@ export function TableSession() {
     })
   }
 
-  async function reloadOrders() {
+  async function reloadBill() {
     if (!session) return
-    setOrders(await listSessionOrders(session.id, session.sessionToken))
+    setBill(await getSessionBill(session.id, session.sessionToken))
+  }
+
+  async function reloadLastBill() {
+    if (!previous) return
+    setLastBill(await getSessionBill(previous.sessionId, previous.sessionToken))
+  }
+
+  async function showLastBill() {
+    await act(async () => {
+      await reloadLastBill()
+      setView('last')
+    })
+  }
+
+  function startNewVisit() {
+    setStatus('')
+    setView('menu')
+    setVisitNumber((current) => current + 1)
   }
 
   const count = cart.reduce((sum, line) => sum + line.quantity, 0)
@@ -235,10 +254,12 @@ export function TableSession() {
     all[line.menuItemId] = (all[line.menuItemId] ?? 0) + line.quantity
     return all
   }, {})
+  const orders = bill?.orders ?? []
+  const unpaid = bill?.unpaid ?? null
   const activeOrders = orders.filter((order) => order.status !== 'COMPLETED' && order.status !== 'CANCELLED').length
   const active = session?.status === 'ACTIVE'
   const place = scan ? `Table ${scan.table.number} · ${scan.branch.name}` : 'Opening your table…'
-  const title = view === 'cart' ? 'Your order' : view === 'orders' ? 'Your orders' : 'What would you like?'
+  const title = view === 'cart' ? 'Your order' : view === 'orders' ? 'My bill' : view === 'last' ? 'Last bill' : 'What would you like?'
 
   return (
     <div className="mx-auto min-h-dvh max-w-md bg-background pb-32">
@@ -254,7 +275,7 @@ export function TableSession() {
             <h1 className="text-xl font-bold tracking-tight">{title}</h1>
           </div>
           {view === 'menu' && session && (
-            <Button variant="secondary" size="icon" className="relative size-11 rounded-xl" aria-label="Your orders" onClick={() => setView('orders')}>
+            <Button variant="secondary" size="icon" className="relative size-11 rounded-xl" aria-label="My bill" onClick={() => setView('orders')}>
               <ListOrdered className="!size-5" />
               {activeOrders > 0 && (
                 <span className="absolute -right-1.5 -top-1.5 rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">{activeOrders}</span>
@@ -267,19 +288,31 @@ export function TableSession() {
       <div className="space-y-4 px-4 pt-4">
         <Notice error={error} status={status} />
 
-        {bill && view !== 'cart' && (
+        {unpaid && view !== 'cart' && view !== 'last' && (
           <div className="flex items-center gap-3 rounded-2xl border border-warning/30 bg-warning-subtle p-3.5">
             <ReceiptText className="size-5 shrink-0 text-warning" aria-hidden />
             <div className="min-w-0 flex-1 text-sm">
-              <div className="font-semibold">{formatMoney(bill.totalAmount)} to pay at the table</div>
-              <div className="text-muted-foreground">A waiter will collect cash or card.</div>
+              <div className="font-semibold">{formatMoney(unpaid.totalAmount)} {unpaid.channel === 'ONLINE' ? 'online payment not finished' : 'to pay at the table'}</div>
+              <div className="text-muted-foreground">{unpaid.channel === 'ONLINE' ? 'Cancel it to order again.' : 'A waiter will collect cash or card.'}</div>
             </div>
             <Button variant="secondary" size="sm" className="h-10" disabled={busy} onClick={() => void dropBill()}>Cancel</Button>
           </div>
         )}
 
         {session && !active && view === 'menu' && (
-          <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">This visit is closed. Scan the table QR again to start a new one.</p>
+          <div className="space-y-3 rounded-xl border bg-card p-4 text-sm">
+            <p className="text-muted-foreground">This visit is closed. Your bill is still here if you need it.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" className="h-11" onClick={() => setView('orders')}>View bill</Button>
+              <Button className="h-11" onClick={startNewVisit}>Start a new visit</Button>
+            </div>
+          </div>
+        )}
+
+        {view === 'menu' && active && previous && orders.length === 0 && (
+          <button type="button" className="flex w-full items-center justify-between rounded-xl border bg-card px-3.5 py-3 text-sm font-medium" disabled={busy} onClick={() => void showLastBill()}>
+            View last bill <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+          </button>
         )}
 
         {view === 'menu' && active && (
@@ -372,12 +405,20 @@ export function TableSession() {
 
         {view === 'orders' && session && (
           <>
-            <OrderList orders={orders} sessionToken={session.sessionToken} onChange={() => void reloadOrders()} />
+            {bill && orders.length > 0 && <BillSummary bill={bill} />}
+            <OrderList orders={[...orders].reverse()} sessionToken={session.sessionToken} onChange={() => void reloadBill()} />
             {active && (
               <Button variant="ghost" className="h-11 w-full text-muted-foreground" disabled={busy} onClick={() => void finishVisit()}>
                 I'm done, close my visit
               </Button>
             )}
+          </>
+        )}
+
+        {view === 'last' && previous && lastBill && (
+          <>
+            <BillSummary bill={lastBill} />
+            <OrderList orders={[...lastBill.orders].reverse()} sessionToken={previous.sessionToken} onChange={() => void reloadLastBill()} />
           </>
         )}
       </div>

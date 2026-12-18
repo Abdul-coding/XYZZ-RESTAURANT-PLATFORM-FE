@@ -3,7 +3,7 @@ import type {
   Branch, CartItemInput, CartQuote, CustomerRecord, DiningSession, Health, LoginResult,
   AdminBillPage, AdminComplaintDetail, AdminComplaintPage, AdminCustomerDetail, AdminCustomerPage,
   AdminOrderDetail, AdminOrderPage, AdminPaymentPage, AdminRatingsPage, AdminRefundPage, AdminTipPage,
-  RefundOrderResult,
+  RefundOrderResult, OpenVisit, SessionBill,
   AuditLogPage, DashboardOverview, MenuCategory, MenuItem, OfferRecord, Order, OrderItem,
   PaymentIntent, RestaurantTable, SalesByItemRow, ScanResult, StaffMember, StaffMemberDetail,
   TaxConfiguration, WaiterBoardEntry, WaiterStatus,
@@ -150,6 +150,18 @@ export const closeSession = (id: string, sessionToken: string) =>
 export const listSessionOrders = (id: string, sessionToken: string) =>
   api<Order[]>(`/dining-sessions/${id}/orders`, { sessionToken })
 
+export const getSessionBill = (id: string, sessionToken: string) =>
+  api<SessionBill>(`/dining-sessions/${id}/bill`, { sessionToken })
+
+export const listOpenVisits = (accessToken: string, query: { branchId?: string; tableId?: string }) =>
+  api<OpenVisit[]>(withQuery('/admin/dining-sessions', query), { accessToken })
+
+export const closeVisit = (accessToken: string, id: string) =>
+  api<{ id: string; status: string; servedOrders: string[] }>(`/admin/dining-sessions/${id}/close`, { method: 'PATCH', accessToken })
+
+export const getAdminSessionBill = (accessToken: string, id: string) =>
+  api<SessionBill>(`/admin/session-bills/${id}`, { accessToken })
+
 export const getMenu = (branchId: string) => api<MenuCategory[]>(`/menu/${branchId}`)
 
 export const getAdminMenu = (accessToken: string, branchId: string) =>
@@ -280,7 +292,7 @@ export const REFUND_REASONS = [
   'Other',
 ] as const
 
-/** Spec: refunds start at 70% of the paid total and may go up to 100%. */
+/** Spec: refunds start at 70% of the paid total and may go up to 100%. Cancelled orders start at 100%. */
 export const DEFAULT_REFUND_PERCENT = 70
 
 export type RefundOrderBody = { reason: string; note?: string } & ({ percent: number; amount?: never } | { amount: number; percent?: never })

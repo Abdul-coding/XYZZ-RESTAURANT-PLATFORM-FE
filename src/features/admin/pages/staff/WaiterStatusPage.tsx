@@ -47,7 +47,7 @@ export function WaiterStatusPage() {
         )
       },
     },
-    { accessorKey: 'pendingBills', header: 'Pending bills', cell: ({ row }) => <span className="tabular">{row.original.pendingBills}</span> },
+    { accessorKey: 'pendingBills', header: 'Payments to collect', cell: ({ row }) => <span className="tabular">{row.original.pendingBills}</span> },
     { id: 'lastAssignedAt', header: 'Last assigned', accessorFn: (waiter) => waiter.lastAssignedAt ?? '', cell: ({ row }) => <span className="text-muted-foreground">{formatRelative(row.original.lastAssignedAt)}</span> },
     { id: 'lastIdleAt', header: 'Last idle', accessorFn: (waiter) => waiter.lastIdleAt ?? '', cell: ({ row }) => <span className="text-muted-foreground">{formatRelative(row.original.lastIdleAt)}</span> },
     {
@@ -68,7 +68,7 @@ export function WaiterStatusPage() {
       <PageHeader
         title="Waiter status"
         crumbs={[{ label: 'Staff', to: '/staff' }, { label: 'Waiter status' }]}
-        description="Live board of waiters: idle, engaged, or offline, with active orders and pending bills."
+        description="Live board of waiters: idle, engaged, or offline, with active orders and payments to collect."
       />
       {isAll || !branchId ? (
         <div className="rounded-lg border bg-card">
@@ -108,7 +108,7 @@ export function WaiterStatusPage() {
             <DialogDescription>
               {target?.waiterStatus === 'OFFLINE'
                 ? 'They can receive new orders again. If they still have open orders, they stay engaged until those are finished.'
-                : 'They will not receive new orders. Open orders and pending bills stay with them.'}
+                : 'They will not receive new orders. Open orders and payments to collect stay with them.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

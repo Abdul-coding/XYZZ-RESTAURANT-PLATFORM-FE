@@ -29,8 +29,8 @@ const columns: { stage: BoardStage | 'COMPLETED' | 'CANCELLED'; label: string; d
 
 function RecentOrderCard({ order }: { order: AdminOrder }) {
   return (
-    <div className="grid gap-1.5 rounded-md border bg-card p-3 text-left shadow-xs">
-      <div className="flex items-center justify-between gap-2">
+    <div className="grid grid-cols-1 gap-1.5 rounded-md border bg-card p-3 text-left shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="truncate font-mono text-[13px] font-semibold" title={order.orderNumber}>{order.orderNumber}</span>
         <StatusBadge kind="order" value={order.status} />
       </div>
@@ -54,12 +54,12 @@ function OrderCard({ order, onOpen }: { order: Order; onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       className={cn(
-        'grid w-full gap-2.5 rounded-md border bg-card p-3 text-left shadow-xs transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+        'grid w-full grid-cols-1 gap-2.5 rounded-md border bg-card p-3 text-left shadow-xs transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
         tone === 'warning' && 'border-l-[3px] border-l-warning',
         tone === 'critical' && 'border-l-[3px] border-l-danger',
       )}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="truncate font-mono text-[13px] font-semibold" title={order.orderNumber}>{order.orderNumber}</span>
         <AgeTimer since={order.createdAt} />
       </div>
@@ -193,7 +193,7 @@ export function LiveOrdersPage() {
                   <span className="flex items-center gap-2 text-[13px] font-medium"><span className={cn('size-2 rounded-full', column.dot)} />{column.label}</span>
                   <span className="tabular rounded bg-background px-1.5 text-xs text-muted-foreground">{count}</span>
                 </header>
-                <div className="grid content-start gap-2 px-2 pb-2">
+                <div className="grid grid-cols-1 content-start gap-2 px-2 pb-2">
                   {column.recent ? (
                     recentQuery?.isLoading ? (
                       <Skeleton className="h-24" />

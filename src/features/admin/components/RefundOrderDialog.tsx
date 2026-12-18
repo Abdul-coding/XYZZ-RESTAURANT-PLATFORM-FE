@@ -36,7 +36,7 @@ export function RefundOrderDialog({
   const paid = paidTotal(order)
   const left = Number(order.refundableAmount)
   const maxPercent = paid > 0 ? Math.min(100, Math.floor((left / paid) * 10000) / 100) : 0
-  const startPercent = Math.min(DEFAULT_REFUND_PERCENT, maxPercent)
+  const startPercent = Math.min(order.status === 'CANCELLED' ? 100 : DEFAULT_REFUND_PERCENT, maxPercent)
 
   const [mode, setMode] = useState<Mode>('percent')
   const [percentText, setPercentText] = useState(String(startPercent))

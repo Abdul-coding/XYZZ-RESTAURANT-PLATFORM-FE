@@ -26,7 +26,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { label: 'Live orders', to: '/live/orders', icon: ListOrdered, capability: 'live.orders', live: true, shortcut: 'G L' },
       { label: 'Kitchen monitor', to: '/live/kitchen', icon: ChefHat, capability: 'live.kitchen', live: true },
-      { label: 'Pending bills', to: '/live/bills', icon: ReceiptText, capability: 'live.bills', live: true },
+      { label: 'Payments to collect', to: '/live/bills', icon: ReceiptText, capability: 'live.bills', live: true },
       { label: 'Floor & tables', to: '/live/floor', icon: LayoutGrid, capability: 'live.floor', live: true },
     ],
   },

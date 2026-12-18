@@ -257,7 +257,7 @@ export function DashboardPage() {
           <Card>
             <CardHeader className="flex-row items-start justify-between">
               <div>
-                <CardTitle className="flex items-center gap-2"><ReceiptText className="size-4 text-muted-foreground" /> Pending bills</CardTitle>
+                <CardTitle className="flex items-center gap-2"><ReceiptText className="size-4 text-muted-foreground" /> Payments to collect</CardTitle>
                 <CardDescription>Pay-at-table bills waiting for collection.</CardDescription>
               </div>
               {bills.data && bills.data.total > 0 && (
@@ -270,7 +270,7 @@ export function DashboardPage() {
               ) : bills.isError ? (
                 <ErrorState error={bills.error} onRetry={() => void bills.refetch()} className="py-6" />
               ) : (bills.data?.items.length ?? 0) === 0 ? (
-                <EmptyState icon={ReceiptText} title="No pending bills" description="Nothing waiting for collection right now." className="py-6" />
+                <EmptyState icon={ReceiptText} title="No payments to collect" description="Nothing waiting for collection right now." className="py-6" />
               ) : (
                 <ul className="divide-y rounded-md border">
                   {bills.data!.items.map((bill) => (

@@ -111,6 +111,7 @@ export function CustomerDetailPage() {
                     {data.sessions.map((session) => (
                       <li key={session.id} className="flex items-center gap-3 px-3 py-2">
                         <span className="flex-1">{session.branch.name}{session.table ? ` · Table ${session.table.tableNumber}` : ''}</span>
+                        {session.bill && <Link className="font-mono text-xs hover:underline" to={scoped(`/bills/${session.bill.id}`)}>{session.bill.billNumber}</Link>}
                         <span className="tabular text-muted-foreground">{formatMoney(session.totalSpend)}</span>
                         <span className="text-xs text-muted-foreground">{formatDateTime(session.startedAt)}</span>
                       </li>
