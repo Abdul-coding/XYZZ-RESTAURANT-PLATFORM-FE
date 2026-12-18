@@ -4,8 +4,7 @@ import type { Order, RestaurantTable } from '@/api/types'
 import { formatMoney } from '@/api/money'
 import { tableQrPng } from '@/api/restaurant'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogDescription, DialogTitle, SheetBody, SheetContent, SheetFooter, SheetHeader } from '@/components/ui/dialog'
-import { Tip } from '@/components/ui/menu'
+import { Dialog, DialogDescription, DialogTitle, SheetBody, SheetContent, SheetHeader } from '@/components/ui/dialog'
 import { AgeTimer, CopyButton, KeyValueList, Mono } from '@/components/domain/bits'
 import { StatusBadge } from '@/components/domain/StatusBadge'
 import { useAccessToken } from '@/lib/auth/auth'
@@ -92,18 +91,9 @@ export function TableSheet({
                 <KeyValueList items={[
                   { label: 'Table ID', value: <Mono>{table.id}</Mono> },
                   { label: 'QR token', value: <Mono className="break-all">{table.qrToken}</Mono> },
-                  { label: 'Session', value: <span className="text-muted-foreground">Needs admin session endpoint</span> },
                 ]} />
               </section>
             </SheetBody>
-            <SheetFooter>
-              <Tip content="Waiting on PATCH /admin/tables/:id">
-                <span><Button variant="secondary" size="sm" disabled>{table.status === 'OUT_OF_SERVICE' ? 'Back in service' : 'Set out of service'}</Button></span>
-              </Tip>
-              <Tip content="Waiting on admin session close endpoint">
-                <span><Button variant="secondary" size="sm" disabled>Force-close session</Button></span>
-              </Tip>
-            </SheetFooter>
           </>
         )}
       </SheetContent>

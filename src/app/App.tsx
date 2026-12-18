@@ -1,12 +1,10 @@
 import { Outlet } from 'react-router-dom'
 
-// Customer-facing shell. The `legacy` styles are scoped to this class, so keep it on the root.
+// Customer-facing shell: same design tokens as the admin dashboard, laid out for phones.
 export function App() {
   return (
-    <div className="legacy">
-      <main>
-        <Outlet />
-      </main>
+    <div className="min-h-dvh bg-background text-foreground">
+      <Outlet />
     </div>
   )
 }

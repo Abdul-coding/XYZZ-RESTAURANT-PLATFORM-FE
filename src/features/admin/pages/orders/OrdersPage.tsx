@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ReceiptText } from 'lucide-react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useScopedHref } from '@/components/shell/useScopedHref'
 import type { AdminOrder } from '@/api/types'
 import { formatMoney } from '@/api/money'
 import { Select } from '@/components/ui/input'
@@ -24,7 +25,7 @@ type Preset = (typeof presets)[number]
 const filters = ['cancelled', 'refunded', 'complaint'] as const
 type Filter = (typeof filters)[number]
 
-const statuses = ['ORDER_PLACED', 'PREPARING', 'COMPLETED', 'CANCELLED'] as const
+const statuses = ['ORDER_PLACED', 'PREPARING', 'READY', 'COMPLETED', 'CANCELLED'] as const
 
 function startOfDay(date: Date) {
   const next = new Date(date)
@@ -84,6 +85,8 @@ const columns: DataTableColumn<AdminOrder>[] = [
 const tabTriggerClass = '-mb-px border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[active=true]:border-primary data-[active=true]:text-foreground'
 
 export function OrdersPage() {
+  const navigate = useNavigate()
+  const scoped = useScopedHref()
   const { branchId, isAll } = useBranchScope()
   const [params, setParams] = useSearchParams()
   const [calendarOpen, setCalendarOpen] = useState(false)
@@ -234,6 +237,7 @@ export function OrdersPage() {
           loading={orders.isLoading}
           total={orders.data?.total}
           rowId={(order) => order.id}
+          onRowClick={(order) => navigate(scoped(`/orders/${order.id}`))}
           searchPlaceholder="Search this page…"
           exportName="orders"
           toolbar={filter === 'cancelled' ? undefined : (

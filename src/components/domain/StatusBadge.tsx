@@ -13,11 +13,11 @@ export type StatusKind =
   | 'role'
 
 const tones: Record<StatusKind, Record<string, BadgeTone>> = {
-  order: { ORDER_PLACED: 'info', PREPARING: 'warning', COMPLETED: 'success', CANCELLED: 'neutral' },
+  order: { ORDER_PLACED: 'info', PREPARING: 'warning', READY: 'info', COMPLETED: 'success', CANCELLED: 'neutral' },
   orderItem: { ORDER_PLACED: 'info', PREPARING: 'warning', READY: 'info', DELIVERED: 'success', CANCELLED: 'neutral' },
   paymentIntent: { PAYMENT_PENDING: 'warning', PAYMENT_SUCCESS: 'success', FAILED: 'danger', CANCELLED: 'neutral' },
   payment: { PENDING: 'warning', SUCCESS: 'success', FAILED: 'danger', REFUNDED: 'neutral' },
-  refund: { PENDING: 'warning', PROCESSED: 'success', FAILED: 'danger' },
+  refund: { NONE: 'neutral', PARTIAL: 'warning', FULL: 'danger', PENDING: 'warning', PROCESSED: 'success', FAILED: 'danger' },
   table: { AVAILABLE: 'success', OCCUPIED: 'info', OUT_OF_SERVICE: 'neutral' },
   waiter: { IDLE: 'success', ENGAGED: 'warning', OFFLINE: 'neutral', AVAILABLE: 'success', BUSY: 'warning' },
   complaint: { OPEN: 'danger', IN_PROGRESS: 'warning', RESOLVED: 'success', CLOSED: 'neutral' },

@@ -1,11 +1,12 @@
-import { ImageOff, Plus, UtensilsCrossed } from 'lucide-react'
-import { useMemo } from 'react'
+import { ImageOff, MoreHorizontal, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { formatMoney } from '@/api/money'
 import type { MenuItem } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/controls'
 import { Select } from '@/components/ui/input'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/menu'
 import { DataTable, type DataTableColumn } from '@/components/domain/DataTable'
 import { PageHeader } from '@/components/domain/PageHeader'
 import { EmptyState, ErrorState } from '@/components/domain/States'
@@ -15,6 +16,7 @@ import { formatRelative } from '@/lib/format'
 import { BranchRequired } from '../../components/BranchRequired'
 import { errorMessage } from '@/components/domain/States'
 import { useMenu, useSetMenuItemAvailability } from '../../queries'
+import { DeleteMenuItemDialog } from './DeleteMenuItemDialog'
 
 type Row = MenuItem & { categoryName: string; categoryId: string }
 
@@ -26,6 +28,7 @@ function Items({ branchId }: { branchId: string }) {
   const navigate = useNavigate()
   const scoped = useScopedHref()
   const category = params.get('category') ?? ''
+  const [toDelete, setToDelete] = useState<Row | null>(null)
 
   const rows = useMemo<Row[]>(
     () => data.flatMap((c) => c.items.map((item) => ({ ...item, categoryName: c.name, categoryId: c.id }))).filter((row) => !category || row.categoryId === category),
@@ -60,11 +63,29 @@ function Items({ branchId }: { branchId: string }) {
       ),
     },
     { id: 'updatedAt', header: 'Updated', accessorFn: (row) => row.updatedAt ?? '', cell: ({ row }) => <span className="text-muted-foreground">{row.original.updatedAt ? formatRelative(row.original.updatedAt) : '—'}</span> },
-  ], [setAvailable])
+    {
+      id: 'actions', header: '', enableSorting: false, enableHiding: false,
+      cell: ({ row }) => (
+        <span onClick={(event) => event.stopPropagation()}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={`Actions for ${row.original.name}`}><MoreHorizontal /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => navigate(scoped(`/menu/items/${row.original.id}`))}><Pencil /> Edit</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-danger [&_svg]:text-danger" onSelect={() => setToDelete(row.original)}><Trash2 /> Delete</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+      ),
+    },
+  ], [setAvailable, navigate, scoped])
 
   if (isError) return <div className="rounded-lg border bg-card"><ErrorState error={error} onRetry={() => void refetch()} /></div>
 
   return (
+    <>
     <DataTable
       id="menu-items"
       data={rows}
@@ -87,6 +108,8 @@ function Items({ branchId }: { branchId: string }) {
       }
       empty={<EmptyState icon={UtensilsCrossed} title="No menu items" description="Add your first item to start taking orders." action={<Button asChild size="sm"><Link to={scoped('/menu/items/new')}><Plus /> New item</Link></Button>} />}
     />
+    <DeleteMenuItemDialog branchId={branchId} item={toDelete} onOpenChange={(open) => !open && setToDelete(null)} />
+    </>
   )
 }
 

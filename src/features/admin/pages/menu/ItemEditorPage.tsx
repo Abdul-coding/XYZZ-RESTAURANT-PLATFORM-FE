@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ImageOff, Loader2, Plus, Trash2 } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Controller, useFieldArray, useForm, useWatch, type Control, type UseFormRegister, type FieldErrors } from 'react-hook-form'
 import { useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -17,6 +17,7 @@ import { useScopedHref } from '@/components/shell/useScopedHref'
 import { BranchRequired } from '../../components/BranchRequired'
 import { useCreateMenuItem, useMenu, useMenuItem, useUpdateMenuItem } from '../../queries'
 import { emptyItem, itemSchema, toFormValues, type ItemValues } from './itemSchema'
+import { DeleteMenuItemDialog } from './DeleteMenuItemDialog'
 
 function SectionCard({ title, description, children, action }: { title: string; description?: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
@@ -147,6 +148,8 @@ function Editor({ branchId, itemId }: { branchId: string; itemId?: string }) {
   const create = useCreateMenuItem()
   const update = useUpdateMenuItem(branchId)
   const categories = menu.data ?? []
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const deleted = useRef(false)
 
   const form = useForm<ItemValues>({ resolver: zodResolver(itemSchema), defaultValues: emptyItem, mode: 'onBlur' })
   const { register, control, handleSubmit, formState, reset } = form
@@ -167,7 +170,7 @@ function Editor({ branchId, itemId }: { branchId: string; itemId?: string }) {
   }, [categories, categoryId, form, readOnly])
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    !readOnly && formState.isDirty && !formState.isSubmitSuccessful && currentLocation.pathname !== nextLocation.pathname,
+    !readOnly && !deleted.current && formState.isDirty && !formState.isSubmitSuccessful && currentLocation.pathname !== nextLocation.pathname,
   )
 
   useEffect(() => {
@@ -227,7 +230,7 @@ function Editor({ branchId, itemId }: { branchId: string; itemId?: string }) {
               <Field label="Base price (₹)" htmlFor="item-price" required error={errors.basePrice?.message}>
                 <Input id="item-price" type="number" min={0} step="0.01" aria-invalid={Boolean(errors.basePrice)} {...register('basePrice', { valueAsNumber: true })} />
               </Field>
-              <Field label="Image URL" htmlFor="item-image" hint="Image upload arrives with POST /admin/uploads." error={errors.imageUrl?.message} className="sm:col-span-2">
+              <Field label="Image URL" htmlFor="item-image" hint="Paste a link to the dish photo." error={errors.imageUrl?.message} className="sm:col-span-2">
                 <Input id="item-image" placeholder="https://…" aria-invalid={Boolean(errors.imageUrl)} {...register('imageUrl')} />
               </Field>
             </div>
@@ -283,7 +286,10 @@ function Editor({ branchId, itemId }: { branchId: string; itemId?: string }) {
 
       <div className="sticky bottom-0 z-20 -mx-4 -mb-6 mt-6 border-t bg-background/90 backdrop-blur md:-mx-8">
         <div className="flex items-center justify-end gap-2 px-4 py-3 md:px-8">
-          {!readOnly && formState.isDirty && <span className="mr-auto text-sm text-muted-foreground">Unsaved changes</span>}
+          {itemId && !readOnly && (
+            <Button type="button" variant="ghost" className="mr-auto text-danger hover:bg-danger-subtle" onClick={() => setConfirmDelete(true)}><Trash2 /> Delete item</Button>
+          )}
+          {!readOnly && formState.isDirty && <span className={itemId ? 'text-sm text-muted-foreground' : 'mr-auto text-sm text-muted-foreground'}>Unsaved changes</span>}
           <Button type="button" variant="secondary" onClick={() => navigate(scoped('/menu/items'))}>Cancel</Button>
           <Button type="submit" disabled={create.isPending || update.isPending}>
             {(create.isPending || update.isPending) && <Loader2 className="animate-spin" />}
@@ -291,6 +297,13 @@ function Editor({ branchId, itemId }: { branchId: string; itemId?: string }) {
           </Button>
         </div>
       </div>
+
+      <DeleteMenuItemDialog
+        branchId={branchId}
+        item={confirmDelete && existing.data ? { id: existing.data.id, name: existing.data.name } : null}
+        onOpenChange={setConfirmDelete}
+        onDeleted={() => { deleted.current = true; navigate(scoped('/menu/items'), { replace: true }) }}
+      />
 
       <Dialog open={blocker.state === 'blocked'} onOpenChange={(open) => !open && blocker.reset?.()}>
         <DialogContent className="max-w-md">

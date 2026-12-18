@@ -1,4 +1,4 @@
-import { Ban, Loader2, RotateCcw } from 'lucide-react'
+import { Ban, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { formatMoney } from '@/api/money'
@@ -19,8 +19,9 @@ import { useAdminCancelOrder } from '../queries'
 export type BoardStage = 'ORDER_PLACED' | 'PREPARING' | 'READY'
 
 export function stageOf(order: Order): BoardStage {
+  // The backend rolls item progress up into the order status: READY only once every item is ready or delivered.
   if (order.status === 'ORDER_PLACED') return 'ORDER_PLACED'
-  return order.items.some((item) => item.status === 'READY') ? 'READY' : 'PREPARING'
+  return order.status === 'READY' ? 'READY' : 'PREPARING'
 }
 
 export function itemProgress(order: Order) {
@@ -173,9 +174,6 @@ export function OrderSheet({ order, onOpenChange }: { order: Order | null; onOpe
                 ) : (
                   <Button variant="secondary" size="sm" onClick={() => setConfirming(true)}><Ban /> Cancel order</Button>
                 ))}
-                <Tip content="Waiting on POST /admin/orders/:id/refund">
-                  <span><Button variant="secondary" size="sm" disabled><RotateCcw /> Refund</Button></span>
-                </Tip>
               </div>
             </SheetFooter>
           </>

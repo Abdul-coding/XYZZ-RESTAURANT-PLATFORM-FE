@@ -76,7 +76,7 @@ export function SettingsPage() {
       <PageHeader
         title="Settings"
         crumbs={[{ label: 'System' }, { label: 'Settings' }]}
-        description="Platform configuration. Values are read-only until GET/PATCH /admin/settings exists."
+        description="Platform configuration. These values are read-only."
       />
       <div className="grid max-w-4xl gap-4">
         {sections.map((section) => (

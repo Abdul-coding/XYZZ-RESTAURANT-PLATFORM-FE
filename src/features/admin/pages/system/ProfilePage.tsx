@@ -1,7 +1,6 @@
-import { KeyRound, LogOut } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Tip } from '@/components/ui/menu'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { KeyValueList, Mono } from '@/components/domain/bits'
 import { PageHeader } from '@/components/domain/PageHeader'
 import { StatusBadge } from '@/components/domain/StatusBadge'
@@ -29,7 +28,6 @@ export function ProfilePage() {
         <Card>
           <CardHeader>
             <CardTitle>Account</CardTitle>
-            <CardDescription>Email and phone appear once GET /auth/me exists.</CardDescription>
           </CardHeader>
           <CardContent>
             <KeyValueList items={[
@@ -42,7 +40,6 @@ export function ProfilePage() {
         <Card>
           <CardHeader><CardTitle>Security</CardTitle></CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            <Tip content="Waiting on POST /auth/change-password"><span><Button variant="secondary" disabled><KeyRound /> Change password</Button></span></Tip>
             <Button variant="secondary" onClick={() => signOut()}><LogOut /> Sign out</Button>
           </CardContent>
         </Card>

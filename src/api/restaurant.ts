@@ -1,8 +1,25 @@
 import { api, apiBlob } from './client'
 import type {
   Branch, CartItemInput, CartQuote, CustomerRecord, DiningSession, Health, LoginResult,
-  AdminCustomerPage, AdminOrderPage, MenuCategory, MenuItem, Order, OrderItem, PaymentIntent, RestaurantTable, ScanResult, StaffMember, WaiterBoardEntry, WaiterStatus,
+  AdminBillPage, AdminComplaintDetail, AdminComplaintPage, AdminCustomerDetail, AdminCustomerPage,
+  AdminOrderDetail, AdminOrderPage, AdminPaymentPage, AdminRatingsPage, AdminRefundPage, AdminTipPage,
+  RefundOrderResult,
+  AuditLogPage, DashboardOverview, MenuCategory, MenuItem, OfferRecord, Order, OrderItem,
+  PaymentIntent, RestaurantTable, SalesByItemRow, ScanResult, StaffMember, StaffMemberDetail,
+  TaxConfiguration, WaiterBoardEntry, WaiterStatus,
+  CustomerInsightsReport, FeedbackReport, PaymentsReport, RefundsReport, ReportGrouping,
+  SalesSummaryReport, ServiceTimesReport, StaffPerformanceReport,
 } from './types'
+
+function withQuery(path: string, query: Record<string, string | number | boolean | undefined>) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === '') continue
+    params.set(key, String(value))
+  }
+  const search = params.toString()
+  return search ? `${path}?${search}` : path
+}
 
 export const getHealth = () => api<Health>('/health')
 
@@ -29,6 +46,35 @@ export const listAdminOrders = (
   const search = params.toString()
   return api<AdminOrderPage>(`/admin/orders${search ? `?${search}` : ''}`, { accessToken })
 }
+
+export const getAdminOrder = (accessToken: string, id: string) =>
+  api<AdminOrderDetail>(`/admin/orders/${id}`, { accessToken })
+
+export const getAdminCustomer = (accessToken: string, id: string) =>
+  api<AdminCustomerDetail>(`/admin/customers/${id}`, { accessToken })
+
+export const updateAdminCustomer = (
+  accessToken: string,
+  id: string,
+  body: { name?: string; phone?: string; email?: string },
+) => api<{
+  id: string
+  name: string | null
+  phone: string | null
+  email: string | null
+  isBlocked: boolean
+  blockedAt: string | null
+  createdAt: string
+}>(`/admin/customers/${id}`, { method: 'PATCH', accessToken, body })
+
+export const getAdminStaffUser = (accessToken: string, id: string) =>
+  api<StaffMemberDetail>(`/admin/users/${id}`, { accessToken })
+
+export const cancelAdminBill = (accessToken: string, id: string) =>
+  api<{ id: string; status: string }>(`/admin/bills/${id}/cancel`, { method: 'PATCH', accessToken })
+
+export const reassignAdminBill = (accessToken: string, id: string, waiterId: string) =>
+  api<AdminBillPage['items'][number]>(`/admin/bills/${id}/reassign`, { method: 'PATCH', accessToken, body: { waiterId } })
 
 export const listAdminCustomers = (
   accessToken: string,
@@ -63,6 +109,12 @@ export const softDeleteCustomer = (
 ) => api<{ id: string; deletedAt: string }>(`/admin/customers/${id}`, { method: 'DELETE', accessToken })
 
 export const getBranch = (id: string) => api<Branch>(`/branches/${id}`)
+
+export const updateBranch = (
+  accessToken: string,
+  id: string,
+  body: { name?: string; address?: string | null; latitude?: number | null; longitude?: number | null; isActive?: boolean },
+) => api<Branch>(`/admin/branches/${id}`, { method: 'PATCH', accessToken, body })
 
 export const createBranch = (
   accessToken: string,
@@ -150,6 +202,9 @@ export const updateMenuItem = (
   },
 ) => api<MenuItem>(`/admin/menu-items/${id}`, { method: 'PATCH', accessToken, body })
 
+export const deleteMenuItem = (accessToken: string, id: string) =>
+  api<{ id: string; deletedAt: string }>(`/admin/menu-items/${id}`, { method: 'DELETE', accessToken })
+
 export const setMenuItemAvailability = (accessToken: string, id: string, isAvailable: boolean) =>
   api<{ id: string; isAvailable: boolean }>(`/admin/menu-items/${id}/availability`, {
     method: 'PATCH',
@@ -162,7 +217,7 @@ export const calculateCart = (body: { branchId: string; items: CartItemInput[] }
 
 export const identifyCustomer = (
   sessionToken: string,
-  body: { diningSessionId: string; phone?: string; email?: string; name?: string },
+  body: { diningSessionId: string; phone: string; email: string; name?: string },
 ) => api<{ customer: CustomerRecord; session: DiningSession }>('/customers/identify', { method: 'POST', sessionToken, body })
 
 export const createPaymentIntent = (
@@ -213,6 +268,26 @@ export const cancelOrder = (sessionToken: string, id: string) =>
 export const adminCancelOrder = (accessToken: string, id: string, body: { reason: string; note?: string }) =>
   api<Order>(`/admin/orders/${id}/cancel`, { method: 'POST', accessToken, body })
 
+/** Mirrors REFUND_REASONS in the backend refund.dto.ts. */
+export const REFUND_REASONS = [
+  'Food quality issue',
+  'Wrong item served',
+  'Missing item',
+  'Long wait',
+  'Order cancelled',
+  'Service complaint',
+  'Goodwill gesture',
+  'Other',
+] as const
+
+/** Spec: refunds start at 70% of the paid total and may go up to 100%. */
+export const DEFAULT_REFUND_PERCENT = 70
+
+export type RefundOrderBody = { reason: string; note?: string } & ({ percent: number; amount?: never } | { amount: number; percent?: never })
+
+export const refundAdminOrder = (accessToken: string, id: string, body: RefundOrderBody) =>
+  api<RefundOrderResult>(`/admin/orders/${id}/refund`, { method: 'POST', accessToken, body })
+
 export const kitchenOrders = (accessToken: string, branchId: string) =>
   api<Order[]>(`/kitchen/orders?branchId=${encodeURIComponent(branchId)}`, { accessToken })
 
@@ -243,8 +318,8 @@ export const assistedOrder = (
     branchId: string
     tableId: string
     items: CartItemInput[]
-    phone?: string
-    email?: string
+    phone: string
+    email: string
     name?: string
     method: 'CASH' | 'CARD'
   },
@@ -265,6 +340,113 @@ export const reportProblem = (
 
 export const leaveTip = (sessionToken: string, body: { orderId: string; amount: number }) =>
   api<unknown>('/tips', { method: 'POST', sessionToken, body })
+
+export const getAdminOverview = (
+  accessToken: string,
+  query: { branchId?: string; from?: string; to?: string },
+) => api<DashboardOverview>(withQuery('/admin/reports/overview', query), { accessToken })
+
+export const listSalesByItem = (
+  accessToken: string,
+  query: { branchId?: string; from?: string; to?: string; limit?: number },
+) => api<SalesByItemRow[]>(withQuery('/admin/reports/sales-by-item', query), { accessToken })
+
+export const listAdminBills = (
+  accessToken: string,
+  query: { branchId?: string; status?: string; from?: string; to?: string; page?: number; size?: number },
+) => api<AdminBillPage>(withQuery('/admin/bills', query), { accessToken })
+
+export const listAdminComplaints = (
+  accessToken: string,
+  query: { branchId?: string; status?: string; from?: string; to?: string; page?: number; size?: number },
+) => api<AdminComplaintPage>(withQuery('/admin/complaints', query), { accessToken })
+
+export const listAdminRefunds = (
+  accessToken: string,
+  query: { branchId?: string; from?: string; to?: string; page?: number; size?: number },
+) => api<AdminRefundPage>(withQuery('/admin/refunds', query), { accessToken })
+
+export const listAdminRatings = (
+  accessToken: string,
+  query: { branchId?: string; from?: string; to?: string; rating?: number; page?: number; size?: number },
+) => api<AdminRatingsPage>(withQuery('/admin/ratings', query), { accessToken })
+
+export const listAdminPayments = (
+  accessToken: string,
+  query: {
+    branchId?: string
+    from?: string
+    to?: string
+    status?: string
+    method?: string
+    provider?: string
+    page?: number
+    size?: number
+  },
+) => api<AdminPaymentPage>(withQuery('/admin/payments', query), { accessToken })
+
+export const listAdminTips = (
+  accessToken: string,
+  query: { branchId?: string; from?: string; to?: string; waiterId?: string; page?: number; size?: number },
+) => api<AdminTipPage>(withQuery('/admin/tips', query), { accessToken })
+
+export const getAdminComplaint = (accessToken: string, id: string) =>
+  api<AdminComplaintDetail>(`/admin/complaints/${id}`, { accessToken })
+
+export const updateAdminComplaint = (
+  accessToken: string,
+  id: string,
+  body: { status: string },
+) => api<AdminComplaintDetail>(`/admin/complaints/${id}`, { method: 'PATCH', accessToken, body })
+
+export const listTaxConfigurations = (
+  accessToken: string,
+  query: { branchId?: string } = {},
+) => api<TaxConfiguration[]>(withQuery('/admin/tax-configurations', query), { accessToken })
+
+export const createTaxConfiguration = (
+  accessToken: string,
+  body: {
+    name: string
+    percentage: number
+    branchId?: string
+    validFrom?: string
+    validUntil?: string
+    isActive?: boolean
+  },
+) => api<TaxConfiguration>('/admin/tax-configurations', { method: 'POST', accessToken, body })
+
+export const listOffers = (
+  accessToken: string,
+  query: { branchId?: string } = {},
+) => api<OfferRecord[]>(withQuery('/admin/offers', query), { accessToken })
+
+export const createOffer = (
+  accessToken: string,
+  body: {
+    branchId: string
+    title: string
+    description?: string
+    discountPercentage: number
+    validFrom: string
+    validTo: string
+    isActive?: boolean
+  },
+) => api<OfferRecord>('/admin/offers', { method: 'POST', accessToken, body })
+
+export const listAuditLogs = (
+  accessToken: string,
+  query: {
+    branchId?: string
+    actorId?: string
+    action?: string
+    resourceType?: string
+    from?: string
+    to?: string
+    page?: number
+    size?: number
+  },
+) => api<AuditLogPage>(withQuery('/admin/audit-logs', query), { accessToken })
 
 export const listBranchWaiters = (accessToken: string, branchId: string) =>
   api<WaiterBoardEntry[]>(`/admin/branches/${branchId}/waiters`, { accessToken })
@@ -304,3 +486,33 @@ export const createStaffUser = (
     branchId?: string
   },
 ) => api<{ id: string; email: string | null; role: string }>('/admin/users', { method: 'POST', accessToken, body })
+
+export type ReportQuery = {
+  branchId?: string
+  from?: string
+  to?: string
+  tzOffset?: number
+  groupBy?: ReportGrouping
+  limit?: number
+}
+
+export const getSalesSummaryReport = (accessToken: string, query: ReportQuery) =>
+  api<SalesSummaryReport>(withQuery('/admin/reports/sales-summary', query), { accessToken })
+
+export const getPaymentsReport = (accessToken: string, query: ReportQuery) =>
+  api<PaymentsReport>(withQuery('/admin/reports/payments', query), { accessToken })
+
+export const getRefundsReport = (accessToken: string, query: ReportQuery) =>
+  api<RefundsReport>(withQuery('/admin/reports/refunds', query), { accessToken })
+
+export const getServiceTimesReport = (accessToken: string, query: ReportQuery) =>
+  api<ServiceTimesReport>(withQuery('/admin/reports/service-times', query), { accessToken })
+
+export const getStaffPerformanceReport = (accessToken: string, query: ReportQuery) =>
+  api<StaffPerformanceReport>(withQuery('/admin/reports/staff-performance', query), { accessToken })
+
+export const getCustomerInsightsReport = (accessToken: string, query: ReportQuery) =>
+  api<CustomerInsightsReport>(withQuery('/admin/reports/customers', query), { accessToken })
+
+export const getFeedbackReport = (accessToken: string, query: ReportQuery) =>
+  api<FeedbackReport>(withQuery('/admin/reports/feedback', query), { accessToken })

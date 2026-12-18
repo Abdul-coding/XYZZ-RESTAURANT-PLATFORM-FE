@@ -2,7 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, RefreshCw, UserPlus, UserX, UsersRound } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useScopedHref } from '@/components/shell/useScopedHref'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import type { StaffMember, StaffRole } from '@/api/types'
@@ -196,6 +197,8 @@ function fullName(member: StaffMember) {
 }
 
 function StaffList() {
+  const navigate = useNavigate()
+  const scoped = useScopedHref()
   const { staff: session } = useAuth()
   const isAdmin = session?.user.role === 'ADMIN'
   const { branchId } = useBranchScope()
@@ -283,6 +286,7 @@ function StaffList() {
       columns={columns}
       loading={staff.isLoading}
       rowId={(member) => member.id}
+      onRowClick={(member) => navigate(scoped(`/staff/${member.id}`))}
       searchPlaceholder="Search name or email…"
       exportName="staff"
       toolbar={

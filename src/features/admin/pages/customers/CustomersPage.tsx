@@ -1,6 +1,7 @@
 import { Ban, Trash2, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useScopedHref } from '@/components/shell/useScopedHref'
 import { toast } from 'sonner'
 import type { AdminCustomer } from '@/api/types'
 import { formatMoney } from '@/api/money'
@@ -21,6 +22,8 @@ function customerLabel(customer: AdminCustomer) {
 }
 
 export function CustomersPage() {
+  const navigate = useNavigate()
+  const scoped = useScopedHref()
   const { staff } = useAuth()
   const role = staff?.user.role
   const canBlock = can(role, 'customers.block')
@@ -151,6 +154,7 @@ export function CustomersPage() {
           loading={customers.isLoading}
           total={customers.data?.total}
           rowId={(customer) => customer.id}
+          onRowClick={(customer) => navigate(scoped(`/customers/${customer.id}`))}
           searchPlaceholder="Search name, phone, or email…"
           manualFiltering
           exportName="customers"

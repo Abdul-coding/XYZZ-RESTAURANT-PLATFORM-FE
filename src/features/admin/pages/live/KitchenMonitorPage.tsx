@@ -1,5 +1,5 @@
 import { ChefHat, Clock, Flame, Hourglass, Timer } from 'lucide-react'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/controls'
 import { AgeTimer, ageTone } from '@/components/domain/bits'
@@ -7,10 +7,10 @@ import { KpiCard } from '@/components/domain/KpiCard'
 import { PageHeader } from '@/components/domain/PageHeader'
 import { EmptyState, ErrorState } from '@/components/domain/States'
 import { StatusBadge } from '@/components/domain/StatusBadge'
-import { formatDuration, minutesSince } from '@/lib/format'
+import { formatDuration, formatSeconds, minutesSince } from '@/lib/format'
 import { useNow } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
-import { useKitchenOrders } from '../../queries'
+import { useAdminReport, useKitchenOrders } from '../../queries'
 import { BranchRequired } from '../../components/BranchRequired'
 import type { AgeBucket } from './AgeChart'
 
@@ -19,6 +19,15 @@ const AgeChart = lazy(() => import('./AgeChart'))
 function Monitor({ branchId }: { branchId: string }) {
   const { data: orders = [], isLoading, isError, error, refetch } = useKitchenOrders(branchId)
   const now = useNow(15_000)
+  const today = useMemo(() => {
+    const from = new Date()
+    from.setHours(0, 0, 0, 0)
+    const to = new Date(from)
+    to.setHours(23, 59, 59, 999)
+    return { from: from.toISOString(), to: to.toISOString() }
+  }, [])
+  const service = useAdminReport('service-times', { branchId, ...today, tzOffset: -new Date().getTimezoneOffset() })
+  const prep = service.data?.prep
   const sorted = [...orders].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   const waiting = orders.filter((order) => order.status === 'ORDER_PLACED').length
   const preparing = orders.filter((order) => order.status === 'PREPARING').length
@@ -45,7 +54,13 @@ function Monitor({ branchId }: { branchId: string }) {
         <KpiCard label="Waiting to start" icon={Hourglass} loading={isLoading} value={waiting} hint="Placed, not yet started" />
         <KpiCard label="Preparing" icon={Flame} loading={isLoading} value={preparing} hint="Being cooked now" />
         <KpiCard label="Oldest ticket" icon={Clock} loading={isLoading} value={orders.length ? formatDuration(oldest) : '—'} hint={orders.length ? sorted[0].orderNumber : 'No open tickets'} />
-        <KpiCard label="Average prep time" icon={Timer} pending="GET /admin/reports/service-times" />
+        <KpiCard
+          label="Average prep time"
+          icon={Timer}
+          loading={service.isLoading}
+          value={service.isError ? '—' : formatSeconds(prep?.averageSeconds)}
+          hint={service.isError ? "Couldn't load prep times" : prep?.count ? `Today, ${prep.count} ${prep.count === 1 ? 'order' : 'orders'} · p90 ${formatSeconds(prep.p90Seconds)}` : 'No finished prep today'}
+        />
       </section>
 
       <Card className="mt-6">
