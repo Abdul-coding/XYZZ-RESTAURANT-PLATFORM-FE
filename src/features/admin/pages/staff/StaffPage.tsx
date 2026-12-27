@@ -86,6 +86,8 @@ function CreateStaffSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
   const { staff } = useAuth()
   const { branches, branchId } = useBranchScope()
   const roles = creatableRoles(staff?.user.role)
+  // Only admins can read temporary passwords from the staff list.
+  const canSeePasswordLater = staff?.user.role === 'ADMIN'
   const create = useCreateStaff()
   const [created, setCreated] = useState<Created | null>(null)
   const form = useForm<Values>({
@@ -127,7 +129,7 @@ function CreateStaffSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
           <div className="flex h-full flex-col">
             <SheetHeader>
               <DialogTitle className="flex items-center gap-2"><CheckCircle2 className="size-5 text-success" /> Staff member created</DialogTitle>
-              <DialogDescription>Share these credentials securely. The same password stays on this row so you can reveal it later.</DialogDescription>
+              <DialogDescription>Share these credentials securely.{canSeePasswordLater && ' The same password stays on this row so you can reveal it later.'}</DialogDescription>
             </SheetHeader>
             <SheetBody className="grid content-start gap-5">
               <KeyValueList items={[
@@ -138,6 +140,7 @@ function CreateStaffSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
               <div className="rounded-md border border-warning/30 bg-warning-subtle p-3">
                 <div className="mb-2 flex items-center gap-2 text-sm font-medium text-warning"><KeyRound className="size-4" /> Temporary password</div>
                 <RevealedPassword value={created.password} />
+                {!canSeePasswordLater && <p className="mt-2 text-xs font-medium text-warning">Copy this password now. You can't see it again after you close this.</p>}
                 <p className="mt-2 text-xs text-muted-foreground">Ask them to change it after first sign-in once password change is available.</p>
               </div>
             </SheetBody>
@@ -174,7 +177,7 @@ function CreateStaffSheet({ open, onOpenChange }: { open: boolean; onOpenChange:
                   </Select>
                 </Field>
               </div>
-              <Field label="Temporary password" htmlFor="staff-password" required error={errors.password?.message} hint="Generated for you. Use the eye to reveal it. After you create the account, the same password stays on the staff list.">
+              <Field label="Temporary password" htmlFor="staff-password" required error={errors.password?.message} hint={canSeePasswordLater ? 'Generated for you. Use the eye to reveal it. After you create the account, the same password stays on the staff list.' : 'Generated for you. Copy it when the account is created, because you can\'t see it again later.'}>
                 <PasswordField value={form.watch('password')} onChange={(value) => form.setValue('password', value, { shouldValidate: true })} />
               </Field>
               {errors.root && <p className="rounded-md border border-danger/20 bg-danger-subtle px-3 py-2 text-sm text-danger" role="alert">{errors.root.message}</p>}
