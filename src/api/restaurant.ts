@@ -255,7 +255,6 @@ export const createDemoOrder = (
     diningSessionId: string
     items: CartItemInput[]
     paymentReference: string
-    provider?: string
   },
 ) => api<Order>('/orders', { method: 'POST', sessionToken, body })
 

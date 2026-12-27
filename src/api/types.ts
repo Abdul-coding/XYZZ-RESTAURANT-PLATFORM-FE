@@ -143,6 +143,8 @@ export type RestaurantTable = {
 export type ScanResult = {
   branch: { id: string; name: string }
   table: { id: string; number: number }
+  /** What the guest can use to pay online. Set by the API. */
+  payments: { online: boolean; demo: boolean }
 }
 
 export type DiningSession = {

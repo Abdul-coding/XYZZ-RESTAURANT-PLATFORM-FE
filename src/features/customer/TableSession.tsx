@@ -54,6 +54,7 @@ export function TableSession() {
       const found = await scanTable(qrToken)
       if (cancelled) return
       setScan(found)
+      setPayMode(found.payments.online ? 'ONLINE' : 'TABLE')
       const { session: opened, previous: closed } = await openTableVisit(qrToken, found.table.id)
       if (cancelled) return
       setSession(opened)
@@ -199,7 +200,6 @@ export function TableSession() {
         diningSessionId: session.id,
         items: items(),
         paymentReference: `demo_pay_${crypto.randomUUID().replace(/-/g, '')}`,
-        provider: 'DEMO',
       })
       setCart([])
       await reloadBill()
@@ -375,11 +375,11 @@ export function TableSession() {
             {session?.customerId && cart.length > 0 && (
               <fieldset className="space-y-2.5">
                 <legend className="mb-2.5 text-[15px] font-semibold">How would you like to pay?</legend>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className={cn('grid gap-2.5', scan?.payments.online && 'grid-cols-2')}>
                   {([
                     ['ONLINE', 'Pay now', 'UPI or card. The kitchen starts right away.'],
                     ['TABLE', 'At the table', 'A waiter collects cash or card.'],
-                  ] as const).map(([mode, label, hint]) => (
+                  ] as const).filter(([mode]) => mode === 'TABLE' || scan?.payments.online).map(([mode, label, hint]) => (
                     <label
                       key={mode}
                       className={cn(
@@ -395,9 +395,11 @@ export function TableSession() {
                     </label>
                   ))}
                 </div>
-                <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => void placeDemoOrder()}>
-                  Place a demo order instead
-                </button>
+                {scan?.payments.demo && (
+                  <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:underline" disabled={busy} onClick={() => void placeDemoOrder()}>
+                    Place a demo order instead
+                  </button>
+                )}
               </fieldset>
             )}
           </>
